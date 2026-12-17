@@ -14,6 +14,10 @@ enum Prefs {
     static let weeklyDigest = "weeklyDigest"
     static let lastDigest = "lastDigest"
     static let lastDigestFree = "lastDigestFree"
+    static let backupReminder = "backupReminder"
+    static let lastBackupReminder = "lastBackupReminder"
+    static let quickScanEvery = "quickScanEvery"
+    static let lastQuickScan = "lastQuickScan"
 
     /// Notifications and login items need a real app bundle (not `swift run`).
     static var isBundled: Bool { Bundle.main.bundleURL.pathExtension == "app" }
@@ -74,6 +78,12 @@ extension AppModel {
                 self.liveFree = free
                 self.checkLowSpace(free)
                 await self.sendDigestIfDue()
+                // Hourly, and not in the first minute, so opening DiskLens stays light.
+                if minutes % 60 == 2 {
+                    await self.recordHealthIfDue()
+                    await self.sendBackupReminderIfDue()
+                    await self.quickScanIfDue()
+                }
                 // Watched folders are measured hourly (du can take a while on big folders).
                 minutes += 1
                 if minutes % 60 == 1 && !self.watchedFolders.isEmpty { await self.checkWatchedFolders() }
@@ -105,6 +115,8 @@ struct SettingsView: View {
     @AppStorage(Prefs.lowSpaceGB) private var lowSpaceGB = 20
     @AppStorage(Prefs.servicesLevel) private var servicesLevel = MetadataCleaner.Level.identifying.rawValue
     @AppStorage(Prefs.weeklyDigest) private var weeklyDigest = false
+    @AppStorage(Prefs.backupReminder) private var backupReminder = false
+    @AppStorage(Prefs.quickScanEvery) private var quickScanEvery = Reminders.ScanEvery.off.rawValue
     @State private var openAtLogin = Prefs.isBundled && SMAppService.mainApp.status == .enabled
     @State private var loginMessage: String?
     @State private var notificationsDenied = false
@@ -134,6 +146,18 @@ struct SettingsView: View {
                     .disabled(!Prefs.isBundled)
                     .onChange(of: weeklyDigest) { _, on in if on { requestNotifications() } }
                     .help("Once a week: free space, how it changed, and what's safe to clean from your last scan. Nothing is cleaned automatically.")
+                Toggle("Remind me when my last backup is over a week old", isOn: $backupReminder)
+                    .disabled(!Prefs.isBundled)
+                    .onChange(of: backupReminder) { _, on in if on { requestNotifications() } }
+                    .help("Looks at when Time Machine last finished. Reminds you every three days until it catches up.")
+                Picker("Quick Scan by itself", selection: $quickScanEvery) {
+                    Text("Never").tag(Reminders.ScanEvery.off.rawValue)
+                    Text("Every day").tag(Reminders.ScanEvery.daily.rawValue)
+                    Text("Every week").tag(Reminders.ScanEvery.weekly.rawValue)
+                }
+                .disabled(!Prefs.isBundled)
+                .onChange(of: quickScanEvery) { _, v in if v != Reminders.ScanEvery.off.rawValue { requestNotifications() } }
+                .help("While DiskLens is open. It only tells you what's safe to clean; it never cleans by itself.")
                 Text("Watched folders (Health) also notify you here when one grows past the size you set.")
                     .font(.caption).foregroundStyle(.secondary)
                 if notificationsDenied {
@@ -172,7 +196,7 @@ struct SettingsView: View {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
             Task { @MainActor in
                 notificationsDenied = !granted
-                if !granted { lowSpaceAlerts = false; weeklyDigest = false }
+                if !granted { lowSpaceAlerts = false; weeklyDigest = false; backupReminder = false; quickScanEvery = Reminders.ScanEvery.off.rawValue }
             }
         }
     }

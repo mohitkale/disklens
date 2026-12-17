@@ -60,6 +60,14 @@ public final class HistoryStore: @unchecked Sendable {
         save(log, to: logURL)
     }
 
+    public func loadHealth() -> [HealthReading] {
+        load([HealthReading].self, from: directory.appendingPathComponent("health-history.json"))?.sorted { $0.date < $1.date } ?? []
+    }
+
+    public func saveHealth(_ readings: [HealthReading]) {
+        save(readings, to: directory.appendingPathComponent("health-history.json"))
+    }
+
     private func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? decoder.decode(type, from: data)

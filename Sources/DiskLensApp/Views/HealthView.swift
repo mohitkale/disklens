@@ -9,7 +9,10 @@ struct HealthView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                CheckupCard()
+                LoadCard()
                 DriveHealthCard()
+                HealthHistoryCard()
                 SystemDataCard()
                 ArchiveCard()
                 RestoreCard()

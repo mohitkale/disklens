@@ -56,14 +56,14 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *One button that answers "is my Mac OK?"*
 
-- [ ] **L** **Full Checkup:** storage, drive, battery, backups, macOS updates, FileVault, firewall, startup items and leftovers in one report
-- [ ] **M** The report leads with the answer: "Your Mac is fine" or "2 things need you", most important first
-- [ ] **M** **Battery health:** capacity, cycles and condition, with what is normal for its age
-- [ ] **M** **Health history:** battery, drive wear, data written and free space by month
-- [ ] **M** **What's slowing my Mac:** apps using the most processor and memory right now, in words; quitting always asks
-- [ ] **S** Backup reminder when Time Machine hasn't finished in over a week
-- [ ] **S** Save the checkup as a PDF, without serial numbers or names by default
-- [ ] **S** Scheduled Quick Scans while the app is open (never cleans by itself)
+- [x] **L** **Full Checkup:** storage, drive, battery, backups, macOS updates, FileVault, firewall, startup items and leftovers in one report
+- [x] **M** The report leads with the answer: "Your Mac is fine" or "2 things need you", most important first
+- [x] **M** **Battery health:** capacity, cycles and condition, with what is normal for its age
+- [x] **M** **Health history:** battery, drive wear, data written and free space by month
+- [x] **M** **What's slowing my Mac:** apps using the most processor and memory right now, in words; quitting always asks
+- [x] **S** Backup reminder when Time Machine hasn't finished in over a week
+- [x] **S** Save the checkup as a PDF, without serial numbers or names by default
+- [x] **S** Scheduled Quick Scans while the app is open (never cleans by itself)
 
 > "Your last backup was 23 days ago. If the drive failed today, you would lose everything since 24 November."
 > "You write about 1.2 TB a month. At that pace your drive should last well over 10 years."

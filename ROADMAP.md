@@ -6,6 +6,7 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 
 ## Done
 
+- **1.8**: **Full Checkup** ("Is my Mac OK?" answered in one sentence, then each check in plain words), battery health, health over time, what's slowing your Mac, a backup reminder, a checkup PDF without names or serial numbers, and optional Quick Scans on a schedule that never clean by themselves.
 - **1.7**: **Undo from History** (files go back where they were, with a reason when they can't), **bring files back from an archive** (every file checked, nothing overwritten), **Trust Check** (who made each app, whether Apple checked it, where you downloaded it; all read offline), and startup items whose app is gone.
 - **1.6**: **Screen Recorder** (screen, window or part of the screen; camera overlay; computer audio and microphone; rename and bulk Trash) and a **Homebrew** install.
 - **1.0**: full scan, Quick Scan / Quick Clean, Safe / Review first / Leave alone, dependency details for every item, the review sheet with safety checks, Explore with Spotlight search, History with trends, a universal app.
@@ -36,7 +37,7 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 - [x] Batch photo enhancement (exposure, colour, noise), with a before/after slider (1.3)
 
 ### What's next
-The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): a full checkup, finding and organising files, PDF and privacy tools, recorder improvements, and quick access.
+The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): finding and organising files, PDF and privacy tools, recorder improvements, and quick access.
 
 ## Sibling apps (separate repos)
 

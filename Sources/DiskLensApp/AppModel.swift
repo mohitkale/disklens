@@ -218,6 +218,12 @@ final class AppModel {
     var cutoutFolder = URL(fileURLWithPath: NSHomeDirectory() + "/Pictures/DiskLens Cut Out")
     var videoTargetBytes: Int64?
 
+    // MARK: Checkup state (logic in AppModel+Checkup.swift)
+    var checkupFacts: CheckupFacts?
+    var checkupProgress: String?
+    var healthReadings: [HealthReading] = []
+    var load: LoadReport?
+
     // MARK: Health, archive and watched folders (logic in AppModel+Health.swift)
     var diskHealth: DiskHealth?
     var externalVolumes: [ExternalVolume] = []
@@ -310,6 +316,9 @@ final class AppModel {
             pdfResults = DemoData.pdfResults
             cutoutItems = DemoData.cutoutItems
             diskHealth = DemoData.diskHealth
+            checkupFacts = DemoData.checkupFacts
+            healthReadings = DemoData.healthReadings
+            load = DemoData.load
             externalVolumes = DemoData.externalVolumes
             archiveVolume = externalVolumes.first
             archiveItems = DemoData.archiveItems.map(\.0)
@@ -323,6 +332,7 @@ final class AppModel {
         loadWatched()
         snapshots = store.loadSnapshots()
         log = store.loadLog()
+        healthReadings = store.loadHealth()
         if let cached = store.loadFindings() {
             findings = cached.findings
             findingsDate = cached.date
@@ -504,6 +514,17 @@ final class AppModel {
     func reviewSelected() { review(selectedFindings) }
 
     /// Quick Scan, then show what Quick Clean would do. Nothing is cleaned until confirmed.
+    func saveHealthReadings() { store.saveHealth(healthReadings) }
+
+    /// Measures what Quick Clean would offer, without opening or cleaning anything.
+    func quickScanOnly() async -> Int64 {
+        guard !isBusy, !DemoData.isEnabled else { return 0 }
+        isQuickScanning = true
+        defer { isQuickScanning = false; progress = "" }
+        let result = await Scanner.quickScan(runningBundleIDs: runningBundleIDs, profile: profile) { _ in }
+        return result.findings.reduce(0) { $0 + $1.bytes }
+    }
+
     func quickClean() async {
         guard !isBusy else { return }
         if DemoData.isEnabled {
@@ -686,6 +707,15 @@ final class AppModel {
                                 title: "\(located) file\(located == 1 ? "" : "s") reveal where \(located == 1 ? "it was" : "they were") taken",
                                 detail: "Anyone you send the original to can see the exact spot. Remove it in Privacy Shield.",
                                 action: .section(.privacy), actionLabel: "Review"))
+        }
+        if let c = checkup, c.count(.needsYou) > 0 {
+            list.insert(Insight(id: "checkup", symbol: "stethoscope", tint: Theme.danger, title: c.headline,
+                                detail: c.items.filter { $0.status == .needsYou }.prefix(2).map(\.what).joined(separator: " "),
+                                action: .section(.health), actionLabel: "See the checkup"), at: 0)
+        } else if checkup == nil, lastFullScan != nil {
+            list.insert(Insight(id: "checkup", symbol: "stethoscope", tint: Theme.brandStart, title: "Is my Mac OK?",
+                                detail: "Checks the drive, battery, backups, updates and security settings in one go, and tells you what needs you.",
+                                action: .section(.health), actionLabel: "Check my Mac"), at: 0)
         }
         if let h = diskHealth, h.verdict != .good {
             list.insert(Insight(id: "health", symbol: "exclamationmark.triangle.fill", tint: h.verdict == .replace ? Theme.danger : Theme.review,

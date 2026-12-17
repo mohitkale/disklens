@@ -80,6 +80,12 @@ enum UISnapshots {
             model.section = .health
             try? await Task.sleep(for: .seconds(2))
             shot("health")
+            if let scroll = largestScrollView(in: window.contentView) {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: 900))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                try? await Task.sleep(for: .seconds(1))
+                shot("health-load")
+            }
             if let scroll = largestScrollView(in: window.contentView), let doc = scroll.documentView {
                 scroll.contentView.scroll(to: NSPoint(x: 0, y: doc.isFlipped ? max(0, doc.frame.height - scroll.contentView.bounds.height) : 0))
                 scroll.reflectScrolledClipView(scroll.contentView)

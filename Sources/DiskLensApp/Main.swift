@@ -8,6 +8,7 @@ enum Main {
         if CommandLine.arguments.contains("--scan") {
             Task {
                 if CommandLine.arguments.contains("--apps") { await Headless.apps() }
+                else if CommandLine.arguments.contains("--checkup") { await Headless.checkup() }
                 else if CommandLine.arguments.contains("--sensitive") { await Headless.sensitive() }
                 else if CommandLine.arguments.contains("--privacy") { await Headless.privacy() }
                 else if CommandLine.arguments.contains("--duplicates") { await Headless.duplicates() }
@@ -98,6 +99,14 @@ enum Headless {
     }
 
     /// Counts only.
+    static func checkup() async {
+        let t = Date()
+        let report = CheckupReport(await CheckupFacts.read())
+        print("\(report.headline). \(report.subline) " + String(format: "%.0fs", Date().timeIntervalSince(t)))
+        for i in report.items { print("[\(i.status.label)] \(i.title): \(i.what) \(i.matters) \(i.action) (\(i.basis))") }
+        if let load = await LoadReport.read() { print(load.headline); load.details.forEach { print("  " + $0) } }
+    }
+
     static func apps() async {
         var t = Date()
         let apps = AppIndex.installedApps()

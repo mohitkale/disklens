@@ -444,6 +444,43 @@ enum DemoData {
 
     // MARK: Health (fictional drive and folders)
 
+    static var checkupFacts: CheckupFacts? {
+        guard !isWelcome, let last = snapshots.last else { return nil }
+        var f = CheckupFacts()
+        f.free = last.free
+        f.capacity = last.capacity
+        f.drive = diskHealth
+        f.hasBattery = true
+        f.battery = BatteryInfo(capacityPercent: 87, cycles: 640, condition: .normal)
+        f.backup = BackupInfo(setup: .on, last: Date().addingTimeInterval(-23 * 86_400))
+        f.updates = UpdateInfo(waiting: [], lastCheck: Date().addingTimeInterval(-86_400))
+        f.fileVaultOn = true
+        f.firewallOn = false
+        f.startupGone = 1
+        f.leftoverBytes = 6_600_000_000
+        return f
+    }
+
+    static var healthReadings: [HealthReading] {
+        guard !isWelcome else { return [] }
+        let free: [Int64] = [142, 120, 98, 61, 41, 104]
+        return free.enumerated().compactMap { i, f in
+            Calendar.current.date(byAdding: .month, value: i - 5, to: Date()).map {
+                HealthReading(date: $0, batteryPercent: [91, 91, 90, 89, 88, 87][i], batteryCycles: 540 + i * 20,
+                              driveWearPercent: i < 3 ? 2 : 3, bytesWritten: (55_000 + Int64(i) * 1_200) * gb, free: f * gb)
+            }
+        }
+    }
+
+    static var load: LoadReport? {
+        guard !isWelcome else { return nil }
+        return LoadReport(apps: [AppLoad(name: "StudioCut Pro", path: "/Applications/StudioCut Pro.app", cores: 2.4, memory: 5_200_000_000),
+                                 AppLoad(name: "CodeHarbor", path: "/Applications/CodeHarbor.app", cores: 0.4, memory: 2_100_000_000),
+                                 AppLoad(name: "WindowServer", path: nil, cores: 0.3, memory: 400_000_000),
+                                 AppLoad(name: "Chatterly", path: "/Applications/Chatterly.app", cores: 0.1, memory: 900_000_000)],
+                          cores: 8, memory: 16 * gb, pressure: .normal, hot: false)
+    }
+
     static var diskHealth: DiskHealth? {
         guard !isWelcome else { return nil }
         return DiskHealth(smartStatus: "Verified", model: "APPLE SSD AP0512Z", percentUsed: 3, availableSpare: 100, spareThreshold: 99,
