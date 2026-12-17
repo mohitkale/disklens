@@ -91,7 +91,7 @@ public enum VideoEdit {
         guard i.bytes > bytes else { throw Failure("It's already \(ByteFormat.string(i.bytes)), so it fits.") }
         let out = output(url, "under \(ByteFormat.string(bytes))".replacingOccurrences(of: "/", with: "-"))
         var budget = bytes
-        for attempt in 0..<4 {
+        for attempt in 0..<6 {
             guard let p = plan(bytes: budget, seconds: i.seconds, size: i.size, fps: i.fps, sound: i.hasSound, density: 0.03 * pow(2, Double(attempt))) else { break }
             // Only ever our own earlier try: the name was free when we started.
             try? FileManager.default.removeItem(at: out)

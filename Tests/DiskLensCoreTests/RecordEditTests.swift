@@ -199,12 +199,19 @@ final class RecordEditTests: XCTestCase {
         for i in 0..<150 {
             while !w.wantsFrame(at: t(Double(i) / 30)) { try await Task.sleep(for: .milliseconds(2)) }
             w.appendFrame(at: t(Double(i) / 30)) { b in
-                CVPixelBufferLockBaseAddress(b, []); arc4random_buf(CVPixelBufferGetBaseAddress(b), CVPixelBufferGetDataSize(b)); CVPixelBufferUnlockBaseAddress(b, [])
+                // Coloured squares that change every frame: hard to compress, but not the pure static no encoder can shrink.
+                CVPixelBufferLockBaseAddress(b, [])
+                let row = CVPixelBufferGetBytesPerRow(b), p = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self)
+                for y in stride(from: 0, to: CVPixelBufferGetHeight(b), by: 16) {
+                    for x in stride(from: 0, to: row - 63, by: 64) { memset(p + y * row + x, Int32.random(in: 0...255), 64) }
+                    for k in 1..<16 where y + k < CVPixelBufferGetHeight(b) { memcpy(p + (y + k) * row, p + y * row, row) }
+                }
+                CVPixelBufferUnlockBaseAddress(b, [])
             }
         }
         try await w.finish(at: nil)
         let size = { (u: URL) in (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int64 ?? 0 }
-        XCTAssertGreaterThan(size(url), 900_000)
+        XCTAssertGreaterThan(size(url), 600_000, "starts well over the limit")
         let out = try await VideoEdit.shrink(url, under: 400_000)
         XCTAssertLessThanOrEqual(size(out), 400_000); XCTAssertGreaterThan(size(out), 20_000)
         let d = await VideoEdit.info(out); XCTAssertEqual(d!.seconds, 5, accuracy: 0.2)
