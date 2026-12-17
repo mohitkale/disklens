@@ -214,6 +214,10 @@ struct MenuBarContent: View {
             if let grew = model.growthSinceLastScan.first {
                 Text("Grew most since the last scan: \(grew.name) +\(ByteFormat.string(grew.bytes))").font(.caption).foregroundStyle(.secondary)
             }
+            if model.recorder.isRecording {
+                Button { Task { await model.recorder.stop() } } label: { Label("Stop Recording", systemImage: "stop.fill") }
+                    .buttonStyle(SoftButtonStyle(tint: Theme.danger))
+            }
             Divider()
             HStack {
                 Button { show(); Task { await model.quickClean() } } label: { Label("Quick Clean…", systemImage: "bolt.fill") }
@@ -247,8 +251,13 @@ struct MenuBarLabel: View {
     var body: some View {
         let free = model.liveFree ?? model.latest?.free ?? 0
         HStack(spacing: 3) {
-            Image(systemName: "internaldrive")
-            Text(ByteFormat.string(free)).monospacedDigit()
+            if model.recorder.isRecording {
+                Image(systemName: "record.circle.fill")
+                Text(model.recorder.elapsed).monospacedDigit()
+            } else {
+                Image(systemName: "internaldrive")
+                Text(ByteFormat.string(free)).monospacedDigit()
+            }
         }
     }
 }

@@ -21,6 +21,6 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ { print $2; exit }')}"
-codesign --force --options runtime --timestamp=none --sign "${IDENTITY:--}" "$APP"
+codesign --force --options runtime --timestamp=none --entitlements Resources/DiskLens.entitlements --sign "${IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/DiskLens"), signed: ${IDENTITY:-ad-hoc})"

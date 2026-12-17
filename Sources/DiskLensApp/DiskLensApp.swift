@@ -81,6 +81,7 @@ struct ContentView: View {
             case .apps: AppsView()
             case .privacy: PrivacyView()
             case .media: MediaView()
+            case .record: RecordView()
             case .explore: ExploreView()
             case .history: HistoryView()
             }
@@ -107,6 +108,7 @@ struct ContentView: View {
         case .apps: "Uninstall apps with everything they leave behind, find leftovers of removed apps, and see what starts with your Mac"
         case .privacy: "See what your photos, videos and documents reveal (location, device, names) and remove it"
         case .media: "Turn events into videos, make collages, convert and resize photos and videos"
+        case .record: "Record your screen, a window or part of it, your camera, or both, with computer audio and your microphone"
         case .explore: "Browse and search folders by size"
         case .history: "Free space over time, before/after comparisons and the cleanup log"
         }

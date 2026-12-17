@@ -15,6 +15,8 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSCameraUsageDescription</key><string>DiskLens uses the camera only while you record with the camera on. The video is saved on this Mac and never uploaded.</string>
+	<key>NSMicrophoneUsageDescription</key><string>DiskLens uses the microphone only while you record with the microphone on. The recording is saved on this Mac and never uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>DiskLens groups your photos and videos into events so you can turn them into a video or collage. Everything stays on this Mac. Nothing is changed or deleted without your confirmation.</string>
 	<key>NSServices</key>
 	<array>

@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case overview, cleanup, shrink, duplicates, apps, privacy, pdf, media, health, explore, history
+    case overview, cleanup, shrink, duplicates, apps, privacy, pdf, media, record, health, explore, history
     var id: Self { self }
 
     var title: String {
@@ -18,6 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .health: "Health"
         case .privacy: "Privacy Shield"
         case .media: "Media Studio"
+        case .record: "Screen Recorder"
         case .explore: "Explore"
         case .history: "History"
         }
@@ -34,6 +35,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .health: "heart.text.square"
         case .privacy: "hand.raised"
         case .media: "film.stack"
+        case .record: "record.circle"
         case .explore: "folder"
         case .history: "clock.arrow.circlepath"
         }
@@ -111,6 +113,8 @@ struct Insight: Identifiable {
 @Observable
 final class AppModel {
     var section: AppSection = .overview
+    /// Screen Recorder (its own model; see RecorderModel.swift).
+    let recorder = RecorderModel()
     private(set) var snapshots: [Snapshot] = []
     private(set) var log: [LogEntry] = []
     private(set) var findings: [Finding] = []
