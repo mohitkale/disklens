@@ -25,16 +25,16 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 ---
 
-## M1 · Recorder release and safe install (1.6)
+## M1 · Recorder release (1.6)
 
-*Anyone can install it without a security warning.*
+*Record your screen, and install with one command.*
 
 - [x] Screen Recorder: screen, window or area; camera overlay; computer audio and microphone; rename and bulk Trash
-- [ ] **S** Recorder in the README, screenshots, tour and release notes
-- [ ] **M** Developer ID signing and notarization in the release script
-- [ ] **S** Homebrew cask
+- [x] **S** Recorder in the README, screenshots, tour and release notes
+- [x] **S** Release script: universal build, checks, checksum, and no developer name in the signature
+- [x] **S** Homebrew cask, served from this repository
 
-**Done when** a downloaded copy opens with no warning on a Mac that has never seen it, and an upgraded 1.5 keeps its history and settings.
+**Done when** it installs from a download and from Homebrew, the first-launch step is explained, and an upgraded 1.5 keeps its history and settings.
 
 ## M2 · Undo and Trust (1.7)
 
@@ -133,6 +133,12 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 - [ ] **M** Accessibility pass: VoiceOver, keyboard only, larger text
 
 **Done when** every main tool can be started without the mouse.
+
+---
+
+## Optional, last
+
+- [ ] **M** Developer ID signing and notarization, so a downloaded copy opens with no warning. It costs a yearly fee and puts a developer's name in the app's signature, so the app ships without it for now
 
 ---
 

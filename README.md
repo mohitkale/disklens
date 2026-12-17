@@ -52,6 +52,7 @@
 | **Duplicates** | Identical files (compared byte for byte, not by name) across your home folder, with a suggested copy to keep. APFS clones are detected, so you're never promised space you won't get. **Similar & blurry photos:** bursts and retakes that look alike, and out-of-focus shots, in a folder or your Photos library; the sharpest of each set is kept. |
 | **Apps** | **Uninstall** an app together with the caches, containers, settings and logs it leaves in your Library, each listed with its size. **Leftovers** of apps you already removed. **Startup items** (login items, background helpers) and **browser extensions**, with the ones that can read every website flagged. |
 | **Media Studio** | **Events → Video:** photos and clips are grouped into events by date and place (from a folder or your Photos library), then turned into one 1080p video with an opening title, gentle zoom-and-pan on photos, crossfades, and optional music (ducked under clip sound), in landscape, portrait or square. Then optionally **free up space**: originals go to the Trash or Recently Deleted, after you confirm. **Collage:** grid or album rows in 1:1, 4:5, 9:16, 4:3 or 16:9. **Drag to reorder** and **trim clips**, and pick a **built-in music** mood (generated on your Mac, free to use anywhere) or your own file. **Cut Out:** remove the background of people, pets and objects (transparent PNG or a solid colour). **Enhance:** automatic light and colour fixes, noise reduction and sharpening, with a before/after slider; saves copies. **Convert & Resize:** HEIC/JPEG/PNG/TIFF; longest side, percentage, crop to a shape, or "under 1 MB"; videos to HEVC/H.264 at 4K–540p, to a size limit (under 16 MB for WhatsApp, 25 MB for email), or GIF. Location is removed by default. |
+| **Screen Recorder** | Records the **whole screen, one window or part of the screen**, your **camera**, or your screen with you in a circle, square or rectangle that you can drag and resize. Adds your Mac's sound and your microphone, mixed into one track that plays anywhere. Saves an MP4 on this Mac; rename recordings or move them to the Trash from the list. Nothing is captured until you press Record, and DiskLens's own windows are left out of the video. |
 | **Menu bar, alerts and Finder** | Free space in the menu bar with Quick Clean and Scan Now, an optional notification when space runs low, a weekly summary, open at login, and **Finder → Services → Make Private Copy (DiskLens)** to save a copy of any photo, video, PDF or Office file without location and camera details. |
 | **Insights** | What grew since your last scan, free-space trend and forecast, biggest safe win, projects untouched for 6+ months, simulators last used months ago, apps you haven't opened, space hidden by macOS privacy. |
 | **Explore** | Browse any folder by size, filter by name, or search every subfolder with Spotlight. Show in Finder or copy the path. |
@@ -60,7 +61,7 @@
 ### Take the tour
 
 <p align="center">
-  <img src="docs/tour.gif" alt="DiskLens tour: welcome, overview, Clean Up, review before cleaning, Quick Clean, Privacy Shield, Shrink, PDF Tools, Health, Duplicates, similar photos, Apps, Media Studio, Explore, History" width="900">
+  <img src="docs/tour.gif" alt="DiskLens tour: welcome, overview, Clean Up, review before cleaning, Quick Clean, Privacy Shield, Shrink, PDF Tools, Health, Duplicates, similar photos, Apps, Media Studio, Screen Recorder, Explore, History" width="900">
 </p>
 
 ### Screenshots
@@ -89,6 +90,10 @@
   <tr>
     <td><b>Shrink</b>: big videos, PDFs and images, with what each could save<br><img src="docs/screenshots/shrink.png" alt="Shrink big files"></td>
     <td><b>PDF Tools</b>: compress, merge, split, make searchable, redact<br><img src="docs/screenshots/pdf.png" alt="PDF Tools"></td>
+  </tr>
+  <tr>
+    <td><b>Screen Recorder</b>: your screen, a window or an area, with you in the corner<br><img src="docs/screenshots/record-camera.png" alt="Screen Recorder with a camera overlay"></td>
+    <td><b>Recordings</b>: play, rename, or move several to the Trash at once<br><img src="docs/screenshots/record-list.png" alt="List of recordings"></td>
   </tr>
   <tr>
     <td><b>Health</b>: drive health, "System Data" explained, archive, watched folders<br><img src="docs/screenshots/health.png" alt="Drive health and System Data explained"></td>
@@ -141,7 +146,18 @@ DiskLens needs **macOS 14 (Sonoma) or later** and runs natively on Apple Silicon
    - **macOS 14:** right-click DiskLens.app → **Open** → **Open**.
    - Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/DiskLens.app`
 
-### Option 2: One command from source
+   You only do this once per version you download. DiskLens has no paid developer certificate, so macOS can't look up who made it. If you'd rather not trust a download, build it from the source below.
+
+### Option 2: Homebrew
+
+```bash
+brew tap mohitkale/disklens https://github.com/mohitkale/disklens
+brew install --cask mohitkale/disklens/disklens
+```
+
+Update with `brew update && brew upgrade --cask mohitkale/disklens/disklens`. The first launch needs the same step as a download (see above). `brew uninstall --cask disklens` removes the app and keeps your history; add `--zap` to move the history and settings to the Trash too.
+
+### Option 3: One command from source
 
 ```bash
 git clone https://github.com/mohitkale/disklens.git && cd disklens && ./install.sh
@@ -149,7 +165,7 @@ git clone https://github.com/mohitkale/disklens.git && cd disklens && ./install.
 
 `install.sh` checks your macOS version, installs Apple's Command Line Tools if Swift is missing, builds the app, copies it into `/Applications` (or `~/Applications`), and opens it. Run it again any time to update; the previous copy goes to the Trash. Add `--universal` to build for both Apple Silicon and Intel.
 
-### Option 3: Build it yourself
+### Option 4: Build it yourself
 
 ```bash
 scripts/build-app.sh            # universal DiskLens.app in build/
@@ -159,6 +175,10 @@ open build/DiskLens.app
 `build-app.sh` signs with your Apple Development certificate if you have one, otherwise ad-hoc.
 
 **Optional:** grant **Full Disk Access** (System Settings → Privacy & Security → Full Disk Access → add DiskLens) so it can also measure the Trash, Mail and iPhone backups.
+
+**Screen Recorder** asks for **Screen & System Audio Recording**, **Camera** and **Microphone**, each only when you first use it, and uses them only while you record (and for the preview on its page).
+
+**After an update,** macOS may ask for these permissions again, because it treats each new version as a new app. If one looks switched on but doesn't work, remove DiskLens from that list in System Settings and add it again. Your scan history and settings are kept.
 
 **Command line** (read-only, saves nothing):
 
@@ -201,7 +221,8 @@ Contributions are welcome, especially new cleanup rules. See [CONTRIBUTING.md](C
 
 See [ROADMAP.md](ROADMAP.md) for the full plan. Highlights:
 
-- Notarized releases (no first-launch warning) and a Homebrew cask
+- Undo from History, and a Trust Check that says who made each app
+- A full checkup that answers "is my Mac OK?"
 - Sibling apps for iPhone, Android and Windows (separate repos)
 
 ## License

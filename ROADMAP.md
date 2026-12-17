@@ -6,6 +6,7 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 
 ## Done
 
+- **1.6**: **Screen Recorder** (screen, window or part of the screen; camera overlay; computer audio and microphone; rename and bulk Trash) and a **Homebrew** install.
 - **1.0**: full scan, Quick Scan / Quick Clean, Safe / Review first / Leave alone, dependency details for every item, the review sheet with safety checks, Explore with Spotlight search, History with trends, a universal app.
 - **1.2**: **Media Studio**: events → video (title, zoom-and-pan, crossfades, music, free up space afterwards), collages, and converting and resizing photos and videos (formats, sizes, target file size, GIF).
 - **1.5**: **Health** (drive health from the SSD's own report, "System Data" explained, archive to an external drive with verified copies, watched folders), big files untouched for a year, Messages attachments, a weekly summary notification.
@@ -34,7 +35,7 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 - [x] Batch photo enhancement (exposure, colour, noise), with a before/after slider (1.3)
 
 ### What's next
-The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): a safe install, undo and Trust Check, a full checkup, finding and organising files, PDF and privacy tools, recorder improvements, and quick access.
+The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): undo and Trust Check, a full checkup, finding and organising files, PDF and privacy tools, recorder improvements, and quick access.
 
 ## Sibling apps (separate repos)
 
