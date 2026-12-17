@@ -33,14 +33,8 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 - [x] Bundled royalty-free music tracks (1.3)
 - [x] Batch photo enhancement (exposure, colour, noise), with a before/after slider (1.3)
 
-### Next ideas
-- [ ] Scheduled Quick Scans while DiskLens is open (still never cleaning without you)
-- [ ] Health history: wear and lifetime writes over time
-- [ ] Archive restore: bring files back from a DiskLens Archive with a check
-
-### Distribution
-- [ ] Notarized releases (no first-launch warning)
-- [ ] Homebrew cask
+### What's next
+The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): a safe install, undo and Trust Check, a full checkup, finding and organising files, PDF and privacy tools, recorder improvements, and quick access.
 
 ## Sibling apps (separate repos)
 
