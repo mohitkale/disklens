@@ -238,9 +238,15 @@ public struct MovedItem: Codable, Hashable, Identifiable, Sendable {
     public var replacement: FileStamp?
     /// When it was put back.
     public var restored: Date?
+    /// True when it was renamed or moved to a folder, rather than to the Trash.
+    public var placed: Bool?
+    /// True when DiskLens made the folder it went to, so undoing can tidy that up.
+    public var madeFolder: Bool?
 
     public init(id: UUID = UUID(), from: String, to: String?, bytes: Int64, stamp: FileStamp? = nil,
-                replacement: FileStamp? = nil, restored: Date? = nil) {
+                replacement: FileStamp? = nil, restored: Date? = nil, placed: Bool? = nil, madeFolder: Bool? = nil) {
+        self.placed = placed
+        self.madeFolder = madeFolder
         self.id = id
         self.from = from
         self.to = to
@@ -262,6 +268,8 @@ public struct LogEntry: Identifiable, Codable, Hashable, Sendable {
     public let bytes: Int64
     public let outcome: Outcome
     public let detail: String
+    /// Renamed or sorted into folders: nothing was cleaned.
+    public var isPlacement: Bool { moves?.first?.placed == true }
     /// What moved to the Trash, for Undo (nil in logs from before 1.7, and when nothing moved).
     public var moves: [MovedItem]?
 

@@ -100,6 +100,13 @@ enum UISnapshots {
                 model.undoJob = nil
                 try? await Task.sleep(for: .seconds(1))
             }
+            model.section = .organise
+            for tab in OrganiseTab.allCases where tab != .find {
+                model.organise.tab = tab
+                try? await Task.sleep(for: .seconds(1.5))
+                shot("organise-" + tab.rawValue)
+            }
+            model.organise.tab = .find
             model.section = .record
             model.recorder.mode = .screenAndCamera
             try? await Task.sleep(for: .seconds(2))

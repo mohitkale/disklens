@@ -9,6 +9,7 @@ enum Main {
             Task {
                 if CommandLine.arguments.contains("--apps") { await Headless.apps() }
                 else if CommandLine.arguments.contains("--checkup") { await Headless.checkup() }
+                else if CommandLine.arguments.contains("--organise") { await Headless.organise() }
                 else if CommandLine.arguments.contains("--sensitive") { await Headless.sensitive() }
                 else if CommandLine.arguments.contains("--privacy") { await Headless.privacy() }
                 else if CommandLine.arguments.contains("--duplicates") { await Headless.duplicates() }
@@ -99,6 +100,21 @@ enum Headless {
     }
 
     /// Counts only.
+    static func organise() async {
+        var t = Date()
+        func took() -> String { defer { t = Date() }; return String(format: "%.1fs", Date().timeIntervalSince(t)) }
+        for q in ["pdfs", "big videos", "pdfs from this year", "screenshots from last month", "pdfs about invoice"] {
+            let parsed = FileQuery.parse(q), r = await parsed.run(limit: 100_000)
+            print("“\(q)” (\(parsed.understood.joined(separator: ", "))): \(r.files.count) files, \(r.fromText) by their text. \(took())")
+        }
+        let downloads = NSHomeDirectory() + "/Downloads"
+        print("Sorting Downloads would move \(Organiser.plan(downloads, by: .kind).filter(\.isReady).count) files by kind, \(Organiser.plan(downloads, by: .source).filter(\.isReady).count) by source. \(took())")
+        let shots = Organiser.screenshots(in: [NSHomeDirectory() + "/Desktop", downloads])
+        print("Screenshots: \(shots.count), \(shots.filter { Organiser.isOld($0) }.count) old. \(took())")
+        let pdfs = Organiser.looseFiles(in: downloads).filter { $0.lowercased().hasSuffix(".pdf") }.prefix(40).map { SmartNames.suggest($0) }
+        print("Smart names: \(pdfs.filter { $0.skip == nil }.count) suggested, \(pdfs.filter { $0.skip != nil }.count) skipped of \(pdfs.count). \(took())")
+    }
+
     static func checkup() async {
         let t = Date()
         let report = CheckupReport(await CheckupFacts.read())

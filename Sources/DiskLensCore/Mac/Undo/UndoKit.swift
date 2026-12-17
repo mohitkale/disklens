@@ -51,6 +51,17 @@ public struct UndoCheck: Identifiable, Hashable, Sendable {
     public enum Reason: String, Hashable, Sendable {
         case alreadyBack, gone, replacedInTrash, nameTaken, copyChanged, driveMissing, unreadable, unknownPlace
 
+        /// The same reasons for something that was renamed or moved, not trashed.
+        public var placedText: String {
+            switch self {
+            case .gone: "It isn't where DiskLens put it any more. It was moved, renamed or deleted since."
+            case .replacedInTrash: "A different file has this name now, so DiskLens left it alone."
+            case .unreadable: "Couldn't check. macOS didn't let DiskLens look there."
+            case .unknownPlace: "DiskLens didn't record where it went."
+            default: text
+            }
+        }
+
         public var text: String {
             switch self {
             case .alreadyBack: "Already put back."
@@ -77,9 +88,11 @@ public struct UndoCheck: Identifiable, Hashable, Sendable {
     public var canRestore: Bool { if case .blocked = verdict { false } else { true } }
     public var text: String {
         switch verdict {
-        case .ready: "Goes back to where it was."
+        case .ready: item.placed != true ? "Goes back to where it was."
+            : (item.from as NSString).deletingLastPathComponent == (item.to as NSString?)?.deletingLastPathComponent
+                ? "Gets its old name back. It's called “\((item.to as NSString?)?.lastPathComponent ?? "")” now." : "Goes back to the folder it was in."
         case .readySwapping: "Goes back to where it was. The cleaned copy there now moves to the Trash."
-        case let .blocked(r): r.text
+        case let .blocked(r): item.placed == true ? r.placedText : r.text
         }
     }
 }
@@ -111,6 +124,8 @@ public enum Undo {
         case .missing: return UndoCheck(item: item, verdict: .ready)
         case .unreadable: return blocked(.unreadable)
         case .exists:
+            // Only the capital letters changed: the old name leads to this very file.
+            if item.placed == true, FileStamp.of(item.from)?.id == FileStamp.of(to)?.id { return UndoCheck(item: item, verdict: .ready) }
             guard let copy = item.replacement else { return blocked(.nameTaken) }
             guard let now = FileStamp.of(item.from), now.id == copy.id else { return blocked(.nameTaken) }
             return now.matches(copy) ? UndoCheck(item: item, verdict: .readySwapping) : blocked(.copyChanged)
@@ -130,7 +145,11 @@ public enum Undo {
             if recreated { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
             do {
                 // Fails, rather than replacing, if something appeared there in the meantime.
-                try fm.moveItem(atPath: to, toPath: item.from)
+                if item.placed == true {
+                    try FileMover.rename(to, item.from)
+                    // rmdir only ever removes an empty folder.
+                    if item.madeFolder == true { rmdir((to as NSString).deletingLastPathComponent) }
+                } else { try fm.moveItem(atPath: to, toPath: item.from) }
             } catch {
                 // Put the cleaned copy back so the old place is never left empty.
                 if let s = swapped?.to { try? fm.moveItem(atPath: s, toPath: item.from) }

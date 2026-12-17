@@ -17,7 +17,7 @@ struct UndoSheet: View {
                     }
                 }
                 if job.phase == .checking {
-                    ScanProgress(message: "Looking in the Trash")
+                    ScanProgress(message: job.entry.isPlacement ? "Looking at the files" : "Looking in the Trash")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
@@ -31,9 +31,9 @@ struct UndoSheet: View {
                 }
                 HStack {
                     if job.phase == .running { ScanProgress(message: "Putting back \(job.outcomes.count + 1) of \(job.ready.count)") }
-                    if job.phase == .finished { Text("Scan again to refresh sizes.").font(.caption).foregroundStyle(.secondary) }
+                    if job.phase == .finished, !job.entry.isPlacement { Text("Scan again to refresh sizes.").font(.caption).foregroundStyle(.secondary) }
                     Spacer()
-                    Button("Open Trash") { model.openTrash() }.buttonStyle(SoftButtonStyle(tint: .secondary))
+                    if !job.entry.isPlacement { Button("Open Trash") { model.openTrash() }.buttonStyle(SoftButtonStyle(tint: .secondary)) }
                     Button(job.phase == .finished ? "Done" : "Cancel") { model.undoJob = nil }
                         .buttonStyle(SoftButtonStyle()).keyboardShortcut(.cancelAction).disabled(job.phase == .running)
                     if job.phase == .review, !job.ready.isEmpty {

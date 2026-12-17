@@ -444,6 +444,49 @@ enum DemoData {
 
     // MARK: Health (fictional drive and folders)
 
+    private static func demoItem(_ name: String, _ bytes: Int64, _ days: Int, _ note: String = "") -> FindingItem {
+        FindingItem(path: NSHomeDirectory() + "/Downloads/" + name, bytes: bytes, note: note, lastUsed: ago(days: Double(days)), usedBy: nil, quickSafe: false)
+    }
+
+    static var found: FileQuery.Found {
+        .init(files: [demoItem("Budget 2026 final.pdf", 2_400_000, 24), demoItem("Kitchen budget.pdf", 840_000, 31), demoItem("Quarterly report.pdf", 5_100_000, 38)], fromText: 1, searchedText: true, hitLimit: false)
+    }
+
+    static func renamePlan(_ rule: RenameRule) -> [PlannedMove] {
+        (0..<5).map { i in
+            let old = "IMG_22\(10 + i).heic", folder = NSHomeDirectory() + "/Pictures/Birthday/"
+            return PlannedMove(from: folder + old, to: folder + rule.stem("IMG_22\(10 + i)", index: i, date: ago(days: 60)) + ".heic", problem: i == 3 ? .taken : nil)
+        }
+    }
+
+    static func tidyPlan(_ by: Organiser.By) -> [PlannedMove] {
+        [("Invoice 4471.pdf", "PDFs", "example.com"), ("holiday.mov", "Videos", "Saved by Mail"), ("StudioCut.dmg", "Installers", "studiocut.example"), ("guest list.xlsx", "Spreadsheets", "Saved by Mail")].map {
+            let d = NSHomeDirectory() + "/Downloads/"
+            return PlannedMove(from: d + $0.0, to: d + (by == .kind ? $0.1 : $0.2) + "/" + $0.0)
+        }
+    }
+
+    @MainActor static func fillOrganise(_ o: OrganiseModel) {
+        guard !isWelcome else { return }
+        o.search = "pdfs from last month about budget"
+        o.query = FileQuery.parse(o.search)
+        o.found = found
+        o.rule.numbering = .only
+        o.rule.baseName = "Birthday"
+        o.files = renamePlan(o.rule).map(\.from)
+        o.plan = renamePlan(o.rule)
+        let d = NSHomeDirectory() + "/Downloads/"
+        o.suggestions = [SmartNames.suggest(d + "scan0001.pdf", lines: ["Acme Ltd", "INVOICE", "Date: 3 November 2026", "Total $1,240.00"]),
+                         SmartNames.suggest(d + "IMG_4410.png", lines: ["Blue Fern Cafe Ltd", "Receipt", "Date: 2026-10-12", "Total $18.40"]),
+                         SmartNames.suggest(d + "doc (3).pdf", lines: ["Notes", "Call the plumber"])]
+        o.accepted = Set(o.suggestions.filter { $0.skip == nil }.map(\.path))
+        o.tidyPlan = tidyPlan(.kind)
+        o.sources = [.init(name: "example.com", isKnown: true, files: [demoItem("StudioCut.dmg", 740_000_000, 40, "Downloaded from example.com in November 2026."), demoItem("Invoice 4471.pdf", 320_000, 45, "Downloaded from example.com in November 2026.")]),
+                     .init(name: "Saved by Mail", isKnown: true, files: [demoItem("guest list.xlsx", 48_000, 12, "Downloaded with Mail in December 2026.")]),
+                     .init(name: "Not recorded", isKnown: false, files: [demoItem("old-backup.zip", 1_900_000_000, 400, "macOS didn't keep where this came from.")])]
+        o.screenshots = (0..<10).map { demoItem("Screenshot \($0 + 1).png", 1_200_000 + Int64($0) * 90_000, $0 * 24) }
+    }
+
     static var checkupFacts: CheckupFacts? {
         guard !isWelcome, let last = snapshots.last else { return nil }
         var f = CheckupFacts()

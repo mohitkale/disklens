@@ -76,6 +76,7 @@ struct ContentView: View {
             case .cleanup: CleanupView()
             case .shrink: ShrinkView()
             case .pdf: PDFToolsView()
+            case .organise: OrganiseView()
             case .health: HealthView()
             case .duplicates: DuplicatesView()
             case .apps: AppsView()
@@ -105,6 +106,7 @@ struct ContentView: View {
         case .overview: "Drive usage, insights and categories"
         case .cleanup: "Everything that can be cleaned, with what depends on it. Safe total shown on the right."
         case .shrink: "Make big videos, PDFs and photos smaller, and see which files would save the most"
+        case .organise: "Find files by what you remember, rename many at once, sort Downloads, and see where files came from"
         case .health: "Is my Mac OK? A full checkup, what's slowing it down, your drive's health, what \"System Data\" really is, archiving to an external drive, and watched folders"
         case .pdf: "Compress, merge, split, make searchable and redact PDFs, on this Mac"
         case .duplicates: "Find identical files and similar or blurry photos, and keep the best one"

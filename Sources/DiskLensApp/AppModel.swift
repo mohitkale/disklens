@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case overview, cleanup, shrink, duplicates, apps, privacy, pdf, media, record, health, explore, history
+    case overview, cleanup, shrink, duplicates, organise, apps, privacy, pdf, media, record, health, explore, history
     var id: Self { self }
 
     var title: String {
@@ -13,6 +13,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .cleanup: "Clean Up"
         case .shrink: "Shrink"
         case .duplicates: "Duplicates"
+        case .organise: "Find & Organise"
         case .apps: "Apps"
         case .pdf: "PDF Tools"
         case .health: "Health"
@@ -30,6 +31,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .cleanup: "sparkles"
         case .shrink: "arrow.down.right.and.arrow.up.left"
         case .duplicates: "doc.on.doc"
+        case .organise: "folder.badge.gearshape"
         case .apps: "square.grid.2x2"
         case .pdf: "doc.richtext"
         case .health: "heart.text.square"
@@ -115,6 +117,8 @@ final class AppModel {
     var section: AppSection = .overview
     /// Screen Recorder (its own model; see RecorderModel.swift).
     let recorder = RecorderModel()
+    /// Find & Organise (logic in AppModel+Organise.swift).
+    let organise = OrganiseModel()
     private(set) var snapshots: [Snapshot] = []
     private(set) var log: [LogEntry] = []
     var undoJob: UndoJob?
@@ -319,6 +323,7 @@ final class AppModel {
             checkupFacts = DemoData.checkupFacts
             healthReadings = DemoData.healthReadings
             load = DemoData.load
+            DemoData.fillOrganise(organise)
             externalVolumes = DemoData.externalVolumes
             archiveVolume = externalVolumes.first
             archiveItems = DemoData.archiveItems.map(\.0)
@@ -358,8 +363,8 @@ final class AppModel {
     var fullScanIsOld: Bool { (lastFullScan.map { Date().timeIntervalSince($0.date) } ?? 0) > 7 * 86_400 }
 
     var cleanedSinceLastSnapshot: [LogEntry] {
-        guard let last = snapshots.last else { return log }
-        return log.filter { $0.date > last.date && $0.outcome != .failed }
+        guard let last = snapshots.last else { return log.filter { !$0.isPlacement } }
+        return log.filter { $0.date > last.date && $0.outcome != .failed && !$0.isPlacement }
     }
 
     // MARK: Full scan
@@ -600,6 +605,7 @@ final class AppModel {
         pruneSimilar()
         pruneShrink()
         pruneArchive()
+        pruneScreenshots()
         plan?.phase = .finished
     }
 
@@ -752,7 +758,7 @@ final class AppModel {
     var daysUntilFull: Int? {
         let recent = snapshots.filter { $0.date > Date().addingTimeInterval(-30 * 86_400) }
         guard let a = recent.first, let b = recent.last, b.date.timeIntervalSince(a.date) > 2 * 86_400,
-              log.filter({ $0.date > a.date }).isEmpty else { return nil }
+              log.filter({ $0.date > a.date && !$0.isPlacement }).isEmpty else { return nil }
         let perDay = Double(a.free - b.free) / (b.date.timeIntervalSince(a.date) / 86_400)
         guard perDay > 100_000_000 else { return nil }
         return Int(Double(b.free) / perDay)

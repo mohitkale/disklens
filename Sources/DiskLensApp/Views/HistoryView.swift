@@ -194,6 +194,7 @@ struct HistoryView: View {
             if back == moves.count { return "put back" }
             if back > 0 { return "\(back) of \(moves.count) put back" }
         }
+        if entry.isPlacement { return "can be undone" }
         return entry.outcome == .trashed ? "moved to Trash" : entry.outcome == .freed ? "freed" : "failed"
     }
 

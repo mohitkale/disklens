@@ -74,12 +74,12 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *Less hunting, no mystery file names.*
 
-- [ ] **M** **Batch rename:** find and replace, numbering, dates; full preview, clash warnings and undo
-- [ ] **L** **Smart names:** reads text in PDFs, scans and screenshots on the Mac and suggests a name from the date, sender and amount. Uses clear rules, shows the words it relied on, and skips the file when unsure
-- [ ] **M** **Organise Downloads and Desktop** into folders by kind or source, previewed and undoable
-- [ ] **M** **Find by what you remember:** kind, date, size and source, showing how the search was understood
-- [ ] **S** **Downloaded from:** group files by the site or app they came from
-- [ ] **S** **Screenshots:** every screenshot in one place, with old ones suggested for review
+- [x] **M** **Batch rename:** find and replace, numbering, dates; full preview, clash warnings and undo
+- [x] **L** **Smart names:** reads text in PDFs, scans and screenshots on the Mac and suggests a name from the date, sender and amount. Uses clear rules, shows the words it relied on, and skips the file when unsure
+- [x] **M** **Organise Downloads and Desktop** into folders by kind or source, previewed and undoable
+- [x] **M** **Find by what you remember:** kind, date, size and source, showing how the search was understood
+- [x] **S** **Downloaded from:** group files by the site or app they came from
+- [x] **S** **Screenshots:** every screenshot in one place, with old ones suggested for review
 
 > "`scan0001.pdf` looks like an invoice from Acme, dated 3 November. Suggested name: *Acme invoice 2026-11-03*."
 
