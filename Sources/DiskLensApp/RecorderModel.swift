@@ -60,6 +60,22 @@ final class RecorderModel {
     var fps = 30 { didSet { save() } }
     var showCursor = true { didSet { save() } }
     var useCountdown = true { didSet { save() } }
+    var showClicks = false { didSet { save() } }
+    var showKeys = false { didSet { save() } }
+    /// A small picture of you on screen while recording; only you see it.
+    var showMe = true { didSet { save() } }
+    private(set) var isPaused = false
+    private(set) var levels = RecordingLevels()
+    /// What was wrong with the sound of the last recording, or why it stopped by itself.
+    private(set) var soundNote: String?
+    /// The quick sound check before recording.
+    private(set) var isTesting = false
+    private(set) var testResult: (ok: Bool, text: String)?
+    private var monitors: [Any] = []
+    private var pausedSince: Date?
+    private var pausedFor: TimeInterval = 0
+    /// The recording open in the editor.
+    let editor = VideoEditModel()
     var folder = RecordingFiles.defaultFolder
 
     private(set) var displays: [DisplayChoice] = []
@@ -73,6 +89,8 @@ final class RecorderModel {
     private var ticker: Task<Void, Never>?
     private(set) var recents: [RecentRecording] = []
     private(set) var lastSaved: RecentRecording?
+    /// Hidden extra copies that earlier versions left next to recordings.
+    private(set) var leftovers: [RecentRecording] = []
     var error: String?
 
     private(set) var hasScreenAccess = CaptureSources.hasScreenAccess
@@ -87,6 +105,7 @@ final class RecorderModel {
 
     init() {
         restore()
+        editor.onSaved = { [weak self] in self?.loadRecents() }
         // Debug aid: shows the recording state (panel, menu bar) without capturing anything.
         if ProcessInfo.processInfo.environment["DISKLENS_FAKE_RECORDING"] == "1" {
             phase = .recording(since: Date())
@@ -106,13 +125,100 @@ final class RecorderModel {
         elapsed = "0:00"
         ticker = Task { [weak self] in
             while !Task.isCancelled {
-                let s = max(0, Int(Date().timeIntervalSince(since)))
+                guard let self else { return }
+                self.watch()
+                let s = max(0, Int((self.pausedSince ?? Date()).timeIntervalSince(since) - self.pausedFor))
                 let text = s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
-                if self?.elapsed != text { self?.elapsed = text }
+                if self.elapsed != text { self.elapsed = text }
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
     }
+    private var ticks = 0
+
+    /// Four times a second: sound levels, and now and then the space left.
+    private func watch() {
+        guard let engine, isRecording else { return }
+        levels = engine.levels
+        ticks += 1
+        guard ticks % 20 == 0, let free = RecordingSpace.free(at: folder) else { return }
+        if RecordingSpace.mustStop(free: free, recorded: engine.bytesWritten, needsCopy: systemAudio && useMicrophone) {
+            Task { await stop(because: "The recording stopped because the disk was almost full. Everything up to then is saved.") }
+        }
+    }
+
+    /// Said in the floating bar while the microphone stays silent.
+    var liveWarning: String? {
+        guard useMicrophone, !isPaused, ticks > 20, levels.microphonePeak < AudioLevel.silence else { return nil }
+        return "No sound from the microphone"
+    }
+
+    func togglePause() {
+        guard isRecording, let engine else { return }
+        if let since = pausedSince {
+            pausedFor += Date().timeIntervalSince(since)
+            pausedSince = nil
+            engine.resume()
+        } else {
+            pausedSince = Date()
+            engine.pause()
+        }
+        isPaused = pausedSince != nil
+    }
+
+    // MARK: Before recording
+
+    var outputSize: CGSize {
+        if mode == .camera { return CGSize(width: 1920, height: 1080) }
+        let points: CGSize? = switch sourceKind {
+        case .display: displays.first { $0.id == displayID }?.size
+        case .window: windows.first { $0.id == windowID }?.size
+        case .area: area?.rect.size
+        }
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        return RecordingSize.fit(points.map { CGSize(width: $0.width * scale, height: $0.height * scale) } ?? CGSize(width: 1920, height: 1080))
+    }
+
+    private var perMinute: Int64 { RecordingSpace.bytesPerMinute(size: outputSize, fps: fps, audio: systemAudio || useMicrophone) }
+    private var needsCopy: Bool { systemAudio && useMicrophone }
+    var freeSpace: Int64? { DemoData.isEnabled ? 104_000_000_000 : RecordingSpace.free(at: folder) }
+    var spaceSentence: String { RecordingSpace.sentence(free: freeSpace, perMinute: perMinute, needsCopy: needsCopy) }
+
+    func testSound() async {
+        guard !isTesting, !isBusy, !DemoData.isEnabled, systemAudio || useMicrophone else { return }
+        isTesting = true
+        testResult = nil
+        let test = SoundTest()
+        do {
+            try await test.start(systemAudio: systemAudio, microphoneID: useMicrophone ? microphoneID : nil)
+            for _ in 0..<40 { try? await Task.sleep(for: .milliseconds(100)); levels = test.current }
+            testResult = levels.testResult(systemAudio: systemAudio, microphone: useMicrophone)
+        } catch { testResult = (false, "Couldn't listen: \(error.localizedDescription)") }
+        await test.stop()
+        levels = RecordingLevels()
+        isTesting = false
+    }
+
+    /// Shortcuts pressed in other apps can only be seen with the Accessibility permission.
+    var canSeeKeys: Bool { AXIsProcessTrusted() }
+    func askToSeeKeys() { _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
+
+    private func startMonitors(_ engine: ScreenRecorder) {
+        guard mode.includesScreen else { return }
+        if showClicks, let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { e in
+            if let p = e.cgEvent?.location { engine.click(at: p) }
+        }) { monitors.append(m) }
+        if showKeys, let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { e in
+            if let s = CaptureEffects.shortcut(e.charactersIgnoringModifiers, keyCode: e.keyCode, flags: e.modifierFlags) { engine.press(s) }
+        }) { monitors.append(m) }
+    }
+
+    private func stopMonitors() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        SelfViewPanel.shared.hide()
+    }
+
     var isRecording: Bool { if case .recording = phase { true } else { false } }
 
     // MARK: Target and aspect
@@ -225,6 +331,10 @@ final class RecorderModel {
             return RecentRecording(url: url, bytes: Int64(v?.fileSize ?? 0), date: v?.contentModificationDate ?? .distantPast)
         }
         .sorted { $0.date > $1.date }
+        leftovers = isBusy ? [] : files.filter { $0.lastPathComponent.contains(".mp4.sb-") }.compactMap { url in
+            let v = try? url.resourceValues(forKeys: Set(keys))
+            return RecentRecording(url: url, bytes: Int64(v?.fileSize ?? 0), date: v?.contentModificationDate ?? .distantPast)
+        }
         let paths = Set(recents.map(\.url.path))
         selectedRecordings.formIntersection(paths)
         if let saved = lastSaved, !paths.contains(saved.url.path) { lastSaved = nil }
@@ -321,6 +431,7 @@ final class RecorderModel {
             if cameras.isEmpty { out.append("No camera found.") }
         }
         if useMicrophone && micAccess != .authorized { out.append("Allow the microphone, or turn it off.") }
+        if let free = freeSpace, RecordingSpace.minutes(free: free, perMinute: perMinute, needsCopy: needsCopy) < 1 { out.append("There isn't enough room to record here.") }
         return out
     }
 
@@ -370,6 +481,8 @@ final class RecorderModel {
         guard phase == .idle, blockers.isEmpty, !DemoData.isEnabled else { return }
         error = nil
         lastSaved = nil
+        soundNote = nil
+        testResult = nil
         countdownTask = Task {
             RecordingPanel.shared.show(model: self)
             if useCountdown {
@@ -407,7 +520,10 @@ final class RecorderModel {
         Self.mainWindows.forEach { $0.miniaturize(nil) }
         do {
             try await engine.start(settings, to: RecordingFiles.newURL(in: folder))
+            (pausedSince, pausedFor, isPaused, ticks) = (nil, 0, false, 0)
             phase = .recording(since: Date())
+            startMonitors(engine)
+            if mode == .screenAndCamera, showMe, let session = engine.captureSession { SelfViewPanel.shared.show(session, mirrored: mirrorCamera) }
         } catch {
             self.engine = nil
             phase = .idle
@@ -417,9 +533,12 @@ final class RecorderModel {
         }
     }
 
-    func stop() async {
+    func stop(because reason: String? = nil) async {
         guard isRecording, let engine else { return }
         phase = .saving
+        stopMonitors()
+        isPaused = false
+        soundNote = reason ?? engine.levels.warning(systemAudio: systemAudio, microphone: useMicrophone)
         do {
             let url = try await engine.stop()
             loadRecents()
@@ -472,6 +591,9 @@ final class RecorderModel {
         d.set(showCursor, forKey: "rec.cursor")
         d.set(useCountdown, forKey: "rec.countdown")
         d.set(folder.path, forKey: "rec.folder")
+        d.set(showClicks, forKey: "rec.clicks")
+        d.set(showKeys, forKey: "rec.keys")
+        d.set(showMe, forKey: "rec.showMe")
     }
 
     private func restore() {
@@ -491,6 +613,9 @@ final class RecorderModel {
         fps = [30, 60].contains(d.integer(forKey: "rec.fps")) ? d.integer(forKey: "rec.fps") : 30
         showCursor = d.bool(forKey: "rec.cursor")
         useCountdown = d.bool(forKey: "rec.countdown")
+        showClicks = d.bool(forKey: "rec.clicks")
+        showKeys = d.bool(forKey: "rec.keys")
+        showMe = d.object(forKey: "rec.showMe") as? Bool ?? true
         if let path = d.string(forKey: "rec.folder") { folder = URL(fileURLWithPath: path) }
     }
 }

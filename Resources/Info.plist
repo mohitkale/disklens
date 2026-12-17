@@ -10,12 +10,13 @@
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>DiskLens</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>2.0.0</string>
-	<key>CFBundleVersion</key><string>12</string>
+	<key>CFBundleShortVersionString</key><string>2.1.0</string>
+	<key>CFBundleVersion</key><string>13</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCameraUsageDescription</key><string>DiskLens uses the camera only while you record with the camera on. The video is saved on this Mac and never uploaded.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>DiskLens writes subtitles from your videos with the speech recognition built into macOS. It runs on this Mac only and nothing is sent anywhere.</string>
 	<key>NSMicrophoneUsageDescription</key><string>DiskLens uses the microphone only while you record with the microphone on. The recording is saved on this Mac and never uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>DiskLens groups your photos and videos into events so you can turn them into a video or collage. Everything stays on this Mac. Nothing is changed or deleted without your confirmation.</string>
 	<key>NSServices</key>

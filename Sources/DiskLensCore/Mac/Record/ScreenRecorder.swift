@@ -134,6 +134,10 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
     private var latestScreen: CVPixelBuffer?
     private var latestCamera: CVPixelBuffer?
     private var finalURL: URL?
+    private var heard = RecordingLevels()
+    private var effects = CaptureEffects()
+    private var effectsUsed = false
+    private var effectsTimer: DispatchSourceTimer?
 
     public override init() { super.init() }
 
@@ -281,6 +285,8 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
     public func stop() async throws -> URL {
         await teardown()
         let writer: RecordingWriter? = queue.sync {
+            effectsTimer?.cancel()
+            effectsTimer = nil
             let w = self.writer
             self.writer = nil
             latestScreen = nil
@@ -317,11 +323,12 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
             let time = sample.presentationTimeStamp
             latestScreen = pixels
             if settings.mode == .screen {
-                writer.appendFrame(pixels, at: time)
+                if effects.isEmpty { writer.appendFrame(pixels, at: effectsUsed ? writer.nextTime(time) : time) } else { composeEffects(at: time) }
             } else {
                 composeScreenAndCamera(at: time)
             }
         case .audio:
+            if !writer.isPaused { heard.add(AudioLevel.decibels(sample), from: .system) }
             writer.appendAudio(sample, from: .system)
         default:
             break
@@ -345,6 +352,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
                 composeScreenAndCamera(at: time)
             }
         } else if output is AVCaptureAudioDataOutput {
+            if !writer.isPaused { heard.add(AudioLevel.decibels(sample), from: .microphone) }
             writer.appendAudio(retimedToHost(sample), from: .microphone)
         }
     }
@@ -352,8 +360,79 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
     /// Driven by both screen and camera frames, so the camera keeps moving while the screen is still.
     private func composeScreenAndCamera(at time: CMTime) {
         guard let writer, let settings, let screen = latestScreen, writer.wantsFrame(at: time) else { return }
-        let camera = latestCamera
-        writer.appendFrame(at: time) { out in compositor.render(screen: screen, camera: camera, overlay: settings.overlay, into: out) }
+        let camera = latestCamera, seen = effects.visible(at: time.seconds)
+        writer.appendFrame(at: time) { out in compositor.render(screen: screen, camera: camera, overlay: settings.overlay, clicks: seen.clicks, keys: seen.keys, into: out) }
+    }
+
+    private func composeEffects(at captured: CMTime) {
+        guard let writer, let screen = latestScreen else { return }
+        let time = writer.nextTime(captured), seen = effects.visible(at: time.seconds)
+        writer.appendFrame(at: time) { out in compositor.render(screen: screen, camera: nil, overlay: nil, clicks: seen.clicks, keys: seen.keys, into: out) }
+    }
+
+    // MARK: Pause, levels, clicks and shortcuts
+
+    public func pause() { let t = CMClockGetTime(CMClockGetHostTimeClock()); queue.async { self.writer?.pause(at: t) } }
+
+    public func resume() {
+        let t = CMClockGetTime(CMClockGetHostTimeClock())
+        queue.async {
+            self.writer?.resume(at: t)
+            // The screen may have changed during the pause and be still now.
+            guard self.settings?.mode.includesScreen == true else { return }
+            self.redraw()
+        }
+    }
+
+    public var levels: RecordingLevels { queue.sync { heard } }
+    /// How big the file is so far.
+    public var bytesWritten: Int64 {
+        queue.sync { writer?.url }.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.size] as? Int64 } ?? 0
+    }
+    public var captureSession: AVCaptureSession? { session }
+
+    /// `point` is in screen coordinates from the top left of the main display.
+    public func click(at point: CGPoint) {
+        guard let frame = targetFrame, frame.width > 0, frame.height > 0 else { return }
+        let p = CGPoint(x: (point.x - frame.minX) / frame.width, y: (point.y - frame.minY) / frame.height)
+        show { $0.click(p, at: $1) }
+    }
+    public func press(_ shortcut: String) { show { $0.press(shortcut, at: $1) } }
+
+    private func show(_ add: @escaping (inout CaptureEffects, Double) -> Void) {
+        let t = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        queue.async {
+            self.effectsUsed = true
+            add(&self.effects, t)
+            guard self.effectsTimer == nil, !self.effects.isEmpty else { return }
+            // A still screen sends no frames, so the ring needs its own until it has faded.
+            let timer = DispatchSource.makeTimerSource(queue: self.queue)
+            timer.schedule(deadline: .now(), repeating: 1.0 / 30)
+            timer.setEventHandler { [weak self] in
+                guard let self else { return }
+                self.redraw()
+                if self.effects.isEmpty { self.effectsTimer?.cancel(); self.effectsTimer = nil }
+            }
+            self.effectsTimer = timer
+            timer.resume()
+        }
+    }
+
+    private func redraw() {
+        let now = CMClockGetTime(CMClockGetHostTimeClock())
+        if settings?.mode == .screen { composeEffects(at: now) } else { composeScreenAndCamera(at: now) }
+    }
+
+    /// Where the recorded part is on screen right now (windows move).
+    private var targetFrame: CGRect? {
+        switch settings?.target {
+        case let .display(id): CGDisplayBounds(id)
+        case let .area(id, rect): rect.offsetBy(dx: CGDisplayBounds(id).minX, dy: CGDisplayBounds(id).minY)
+        case let .window(id):
+            (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first?[kCGWindowBounds as String]
+                .flatMap { CGRect(dictionaryRepresentation: $0 as! CFDictionary) }
+        case nil: nil
+        }
     }
 
     private static func isCompleteFrame(_ sample: CMSampleBuffer) -> Bool {
@@ -370,13 +449,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate,
     }
 
     private func retimedToHost(_ sample: CMSampleBuffer) -> CMSampleBuffer {
-        let pts = sample.presentationTimeStamp
-        let converted = hostTime(pts)
-        guard CMTimeCompare(pts, converted) != 0 else { return sample }
-        var timing = CMSampleTimingInfo(duration: sample.duration, presentationTimeStamp: converted, decodeTimeStamp: .invalid)
-        var copy: CMSampleBuffer?
-        CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: sample, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &copy)
-        return copy ?? sample
+        sample.moved(to: hostTime(sample.presentationTimeStamp))
     }
 }
 #endif

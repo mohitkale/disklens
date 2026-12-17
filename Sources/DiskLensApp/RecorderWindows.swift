@@ -128,7 +128,7 @@ final class RecordingPanel {
 
     func show(model: RecorderModel) {
         if panel == nil {
-            let p = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 260, height: 52),
+            let p = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 360, height: 52),
                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
             p.level = .floating
             p.isOpaque = false
@@ -163,11 +163,18 @@ private struct RecordingPanelView: View {
                 Spacer()
                 Button("Cancel") { model.cancelCountdown() }.buttonStyle(PanelButton(tint: .white.opacity(0.2)))
             case .recording:
-                Circle().fill(.red).frame(width: 10, height: 10)
-                    .shadow(color: .red.opacity(0.8), radius: 4)
-                Text(model.elapsed)
-                    .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit().foregroundStyle(.white)
-                Spacer()
+                Circle().fill(model.isPaused ? .yellow : .red).frame(width: 10, height: 10)
+                    .shadow(color: .red.opacity(model.isPaused ? 0 : 0.8), radius: 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(model.elapsed).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                    if model.isPaused { Text("Paused").font(.caption2).foregroundStyle(.white.opacity(0.8)) }
+                    else if let w = model.liveWarning { Text(w).font(.caption2).foregroundStyle(.yellow) }
+                }
+                if model.useMicrophone { LevelMeter(db: model.levels.microphone, symbol: "mic.fill", tint: .white) }
+                if model.systemAudio { LevelMeter(db: model.levels.system, symbol: "speaker.wave.2.fill", tint: .white) }
+                Spacer(minLength: 0)
+                Button { model.togglePause() } label: { Label(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill").labelStyle(.iconOnly) }
+                    .buttonStyle(PanelButton(tint: .white.opacity(0.2))).help(model.isPaused ? "Resume" : "Pause")
                 Button { Task { await model.stop() } } label: { Label("Stop", systemImage: "stop.fill") }
                     .buttonStyle(PanelButton(tint: .red))
                     .keyboardShortcut(.escape, modifiers: [.command])
@@ -181,7 +188,7 @@ private struct RecordingPanelView: View {
         }
         .font(.callout)
         .padding(.horizontal, 14)
-        .frame(width: 260, height: 52)
+        .frame(width: 360, height: 52)
         .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.15)))
     }
@@ -197,6 +204,60 @@ private struct PanelButton: ButtonStyle {
             .background(tint.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
             .contentShape(Capsule())
     }
+}
+
+/// A small bar that moves with the sound.
+struct LevelMeter: View {
+    let db: Float
+    let symbol: String
+    var tint: Color = .primary
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.caption2).foregroundStyle(tint.opacity(0.8))
+            Capsule().fill(tint.opacity(0.2)).frame(width: 34, height: 5)
+                .overlay(alignment: .leading) { Capsule().fill(db > -3 ? Theme.danger : Theme.safe).frame(width: 34 * AudioLevel.meter(db), height: 5) }
+        }
+        .accessibilityElement().accessibilityLabel(symbol.hasPrefix("mic") ? "Microphone level" : "Computer sound level").accessibilityValue("\(Int(AudioLevel.meter(db) * 100)) percent")
+    }
+}
+
+/// You, live, in a corner while recording the screen. DiskLens's windows are never in the video, so you aren't recorded twice.
+@MainActor
+final class SelfViewPanel {
+    static let shared = SelfViewPanel()
+    private var panel: NSPanel?
+
+    func show(_ session: AVCaptureSession, mirrored: Bool) {
+        hide()
+        let side: CGFloat = 160
+        let p = NSPanel(contentRect: CGRect(x: 0, y: 0, width: side, height: side), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        p.level = .floating
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.isMovableByWindowBackground = true
+        p.hidesOnDeactivate = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        view.wantsLayer = true
+        view.toolTip = "Only you see this. Drag it anywhere; the camera in the video stays where you placed it."
+        let layer = AVCaptureVideoPreviewLayer(session: session)
+        layer.frame = view.bounds
+        layer.videoGravity = .resizeAspectFill
+        layer.cornerRadius = side / 2
+        layer.masksToBounds = true
+        layer.borderWidth = 2
+        layer.borderColor = NSColor.white.withAlphaComponent(0.8).cgColor
+        if let c = layer.connection, c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = mirrored }
+        view.layer?.addSublayer(layer)
+        p.contentView = view
+        if let f = NSScreen.main?.visibleFrame { p.setFrameOrigin(CGPoint(x: f.maxX - side - 20, y: f.minY + 20)) }
+        p.orderFrontRegardless()
+        panel = p
+    }
+
+    func hide() { panel?.orderOut(nil); panel = nil }
 }
 
 // MARK: - Live camera preview

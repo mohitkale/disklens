@@ -137,6 +137,14 @@ enum UISnapshots {
             try? await Task.sleep(for: .seconds(2))
             shot("record-camera")
             model.recorder.mode = .screen
+            model.recorder.editor.open(model.recorder.folder.appendingPathComponent("Product walkthrough.mp4"))
+            for tab in VideoEditModel.Tab.allCases {
+                model.recorder.editor.tab = tab
+                try? await Task.sleep(for: .seconds(1.5))
+                if let sheet = window.attachedSheet { shot("video-" + tab.rawValue, sheet) }
+            }
+            model.recorder.editor.close()
+            try? await Task.sleep(for: .seconds(1))
             model.recorder.selectedRecordings = Set(model.recorder.recents.prefix(2).map(\.url.path))
             if let scroll = largestScrollView(in: window.contentView), let doc = scroll.documentView {
                 let y = doc.isFlipped ? max(0, doc.frame.height - scroll.contentView.bounds.height) : 0

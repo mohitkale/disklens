@@ -106,14 +106,14 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *Record it, tidy it, send it, in one place.*
 
-- [ ] **M** Pause and resume
-- [ ] **M** See yourself while recording the screen
-- [ ] **S** Show clicks and, optionally, keys pressed
-- [ ] **S** Check microphone and computer audio levels first, and warn when either is silent
-- [ ] **M** Trim a recording, save it as a GIF, or shrink it to a size limit straight from the list
-- [ ] **L** **Transcribe and add subtitles** on the Mac only. First confirm which languages and Intel Macs support it
-- [ ] **M** Clean up audio: less background noise, even loudness
-- [ ] **S** Disk space check before and during recording
+- [x] **M** Pause and resume
+- [x] **M** See yourself while recording the screen
+- [x] **S** Show clicks and, optionally, keys pressed
+- [x] **S** Check microphone and computer audio levels first, and warn when either is silent
+- [x] **M** Trim a recording, save it as a GIF, or shrink it to a size limit straight from the list
+- [x] **L** **Transcribe and add subtitles** on the Mac only. Confirmed: English works offline on Intel Macs; other languages work once their Dictation language is downloaded
+- [x] **M** Clean up audio: less background noise, even loudness
+- [x] **S** Disk space check before and during recording
 
 > "At this quality, 10 minutes takes about 600 MB. You have room for about 28 hours."
 > "Your microphone was silent for the whole recording. Check that the right one is selected."

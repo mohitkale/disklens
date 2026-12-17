@@ -375,7 +375,7 @@ final class FrameWriter: @unchecked Sendable {
         input.markAsFinished()
         // Gives the last frame its full length, so the file is exactly `time` long.
         writer.endSession(atSourceTime: time)
-        await writer.finishWriting()
+        await writer.finishWriting(); WriterLeftovers.remove(for: writer.outputURL)
         if writer.status != .completed { throw VideoBuilderError.writerFailed(writer.error?.localizedDescription ?? "finish") }
     }
 
@@ -440,7 +440,7 @@ enum AudioMuxer {
             pump(vIn, vOut, label: "video")
             if let aIn, let aOut { pump(aIn, aOut, label: "audio") }
         }
-        await writer.finishWriting()
+        await writer.finishWriting(); WriterLeftovers.remove(for: writer.outputURL)
         if writer.status != .completed { throw VideoBuilderError.writerFailed(writer.error?.localizedDescription ?? "mux") }
     }
 }

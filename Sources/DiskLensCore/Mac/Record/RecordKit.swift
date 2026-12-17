@@ -1,5 +1,6 @@
 #if os(macOS)
 import AVFoundation
+import AppKit
 import CoreImage
 import CoreMedia
 import Foundation
@@ -116,7 +117,8 @@ public final class FrameCompositor {
 
     /// Renders into `output`. `screen` is stretched to the output (they share an aspect ratio);
     /// with no overlay the camera fills the whole frame.
-    public func render(screen: CVPixelBuffer?, camera: CVPixelBuffer?, overlay: CameraOverlay?, mirrored: Bool = true, into output: CVPixelBuffer) {
+    public func render(screen: CVPixelBuffer?, camera: CVPixelBuffer?, overlay: CameraOverlay?, mirrored: Bool = true,
+                       clicks: [(CGPoint, Double)] = [], keys: String? = nil, into output: CVPixelBuffer) {
         let W = CGFloat(CVPixelBufferGetWidth(output)), H = CGFloat(CVPixelBufferGetHeight(output))
         let bounds = CGRect(x: 0, y: 0, width: W, height: H)
         var image = CIImage(color: .black).cropped(to: bounds)
@@ -144,7 +146,45 @@ public final class FrameCompositor {
             }
         }
 
+        for (p, age) in clicks {
+            let side = max(40, min(W, H) * 0.075) * (0.5 + 0.5 * age), dot = clickImage
+            image = dot.transformed(by: CGAffineTransform(scaleX: side / dot.extent.width, y: side / dot.extent.height))
+                .transformed(by: CGAffineTransform(translationX: p.x * W - side / 2, y: (1 - p.y) * H - side / 2))
+                .applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1 - age)])
+                .composited(over: image)
+        }
+        if let keys {
+            let pill = keyImage(keys, height: max(28, min(W, H) * 0.06))
+            image = pill.transformed(by: CGAffineTransform(translationX: ((W - pill.extent.width) / 2).rounded(), y: (H * 0.06).rounded())).composited(over: image)
+        }
+
         context.render(image.cropped(to: bounds), to: output, bounds: bounds, colorSpace: colorSpace)
+    }
+
+    /// A yellow ring, easy to see on light and dark.
+    private lazy var clickImage: CIImage = {
+        let ctx = CGContext(data: nil, width: 160, height: 160, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let r = CGRect(x: 12, y: 12, width: 136, height: 136)
+        ctx.setFillColor(CGColor(red: 1, green: 0.78, blue: 0.1, alpha: 0.35)); ctx.fillEllipse(in: r)
+        ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.35)); ctx.setLineWidth(16); ctx.strokeEllipse(in: r)
+        ctx.setStrokeColor(CGColor(red: 1, green: 0.78, blue: 0.1, alpha: 1)); ctx.setLineWidth(10); ctx.strokeEllipse(in: r)
+        return CIImage(cgImage: ctx.makeImage()!)
+    }()
+
+    private var keyCache: (String, CIImage)?
+    private func keyImage(_ text: String, height: CGFloat) -> CIImage {
+        if let k = keyCache, k.0 == text { return k.1 }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: height * 0.55, weight: .semibold), .foregroundColor: NSColor.white]))
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil) + height * 0.8
+        let ctx = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(CGColor(gray: 0, alpha: 0.78))
+        ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: Int(width), height: Int(height)), cornerWidth: height * 0.25, cornerHeight: height * 0.25, transform: nil))
+        ctx.fillPath()
+        ctx.textPosition = CGPoint(x: height * 0.4, y: height * 0.3)
+        CTLineDraw(line, ctx)
+        let image = CIImage(cgImage: ctx.makeImage()!)
+        keyCache = (text, image)
+        return image
     }
 
     /// Scales `image` to cover `rect` and crops the overflow, centred.
@@ -223,7 +263,10 @@ public final class RecordingWriter {
     public private(set) var startTime: CMTime?
     public private(set) var lastVideoTime: CMTime = .invalid
     public private(set) var framesWritten = 0
-    private var lastAudioEnd: CMTime = .invalid
+    private var pauses = PauseMap()
+    private var soundEnd: [AudioSource: CMTime] = [:]
+    /// Sound sources whose next buffer must land exactly (at the start and after a pause).
+    private var exact: Set<AudioSource> = [.system, .microphone]
 
     public var audioTrackCount: Int { (systemInput == nil ? 0 : 1) + (micInput == nil ? 0 : 1) }
 
@@ -278,9 +321,20 @@ public final class RecordingWriter {
     /// Frames closer together than this are skipped (keeps the rate near `fps` when two sources drive it).
     private var minGap: CMTime { CMTime(seconds: 0.7 / Double(max(1, fps)), preferredTimescale: 600_000) }
 
+    public var isPaused: Bool { pauses.isPaused }
+    /// Nothing between a pause and the next resume is in the file; picture and sound continue together after it.
+    public func pause(at time: CMTime) { pauses.pause(at: time) }
+    public func resume(at time: CMTime) { pauses.resume(at: time); exact = [.system, .microphone] }
+
+    /// Moves a late frame just after the last one, so the newest picture is never lost.
+    func nextTime(_ time: CMTime) -> CMTime {
+        guard lastVideoTime.isValid, let t = pauses.map(time), CMTimeCompare(t, lastVideoTime + minGap) < 0 else { return time }
+        return time + (lastVideoTime + minGap - t)
+    }
+
     /// Whether a frame at `time` would be written (so the caller can skip compositing).
     public func wantsFrame(at time: CMTime) -> Bool {
-        guard writer.status == .writing, videoInput.isReadyForMoreMediaData else { return false }
+        guard writer.status == .writing, videoInput.isReadyForMoreMediaData, let time = pauses.map(time) else { return false }
         if lastVideoTime.isValid, CMTimeCompare(time, lastVideoTime + minGap) < 0 { return false }
         return true
     }
@@ -302,7 +356,8 @@ public final class RecordingWriter {
         return append(buffer, at: time)
     }
 
-    private func append(_ buffer: CVPixelBuffer, at time: CMTime) -> Bool {
+    private func append(_ buffer: CVPixelBuffer, at captured: CMTime) -> Bool {
+        guard let time = pauses.map(captured) else { return false }
         if startTime == nil {
             writer.startSession(atSourceTime: time)
             startTime = time
@@ -313,18 +368,25 @@ public final class RecordingWriter {
         return true
     }
 
-    public enum AudioSource { case system, microphone }
+    public enum AudioSource: Sendable { case system, microphone }
 
     /// Audio before the first video frame is dropped, so sound and picture start together.
     public func appendAudio(_ sample: CMSampleBuffer, from source: AudioSource) {
         guard let start = startTime, writer.status == .writing,
               let input = source == .system ? systemInput : micInput, input.isReadyForMoreMediaData else { return }
-        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-        guard CMTimeCompare(pts, start) >= 0 else { return }
-        if input.append(sample) {
-            let end = pts + CMSampleBufferGetDuration(sample)
-            if !lastAudioEnd.isValid || CMTimeCompare(end, lastAudioEnd) > 0 { lastAudioEnd = end }
+        // Sound that reaches into a pause is left out whole, so it can't overlap what comes after.
+        let pts = sample.presentationTimeStamp
+        guard let time = pauses.map(pts), pauses.map(pts + sample.duration) != nil, CMTimeCompare(time, start) >= 0 else { return }
+        // The encoder closes small gaps in sound, which would slowly pull it ahead of the picture. Fill them with silence.
+        let from = soundEnd[source] ?? start, gap = (time - from).seconds
+        // Exact after a pause; otherwise a few milliseconds of clock difference are left alone until they add up.
+        let slack = exact.contains(source) ? 0.0005 : 0.02
+        if gap < -slack { return }
+        exact.remove(source)
+        if gap > slack {
+            for part in sample.silence(from: from, seconds: gap) { guard input.isReadyForMoreMediaData, input.append(part) else { return } ; soundEnd[source] = part.presentationTimeStamp + part.duration }
         }
+        if input.isReadyForMoreMediaData, input.append(sample.moved(to: time)) { soundEnd[source] = time + sample.duration }
     }
 
     /// Ends the file at `end` (so a still screen at the end isn't cut short) and closes it.
@@ -335,12 +397,12 @@ public final class RecordingWriter {
             throw RecordingError.nothingRecorded
         }
         var stop = lastVideoTime
-        if let end, CMTimeCompare(end, stop) > 0 { stop = end }
+        if let end = end.map(pauses.clamp), CMTimeCompare(end, stop) > 0 { stop = end }
         writer.endSession(atSourceTime: stop)
         videoInput.markAsFinished()
         systemInput?.markAsFinished()
         micInput?.markAsFinished()
-        await writer.finishWriting()
+        await writer.finishWriting(); WriterLeftovers.remove(for: writer.outputURL)
         if writer.status != .completed { throw RecordingError.writer(writer.error?.localizedDescription ?? "unknown error") }
     }
 }
@@ -412,7 +474,7 @@ public enum AudioMixdown {
                 }
             }
         }
-        await writer.finishWriting()
+        await writer.finishWriting(); WriterLeftovers.remove(for: writer.outputURL)
         if reader.status == .failed || writer.status != .completed {
             try? FileManager.default.removeItem(at: output)
             throw RecordingError.writer(writer.error?.localizedDescription ?? reader.error?.localizedDescription ?? "mixing failed")

@@ -170,6 +170,7 @@ public enum MediaConverter {
             }
         }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in exporter.exportAsynchronously { c.resume() } }
+        WriterLeftovers.remove(for: out)
         timer.cancel()
         guard exporter.status == .completed else {
             return ConvertResult(source: path, output: nil, bytes: 0, pixelSize: .zero, message: exporter.error?.localizedDescription ?? "Export failed")
@@ -178,11 +179,11 @@ public enum MediaConverter {
         return ConvertResult(source: path, output: out.path, bytes: bytes, pixelSize: .zero, message: "")
     }
 
-    /// An animated GIF from the first `seconds` of a video.
-    public static func videoToGIF(_ path: String, seconds: Double = 6, width: Int = 640, fps: Double = 12, into folder: URL) async -> ConvertResult {
+    /// An animated GIF from `seconds` of a video.
+    public static func videoToGIF(_ path: String, from start: Double = 0, seconds: Double = 6, width: Int = 640, fps: Double = 12, into folder: URL) async -> ConvertResult {
         let asset = AVURLAsset(url: URL(fileURLWithPath: path))
         let duration = (try? await asset.load(.duration)).map(CMTimeGetSeconds) ?? 0
-        let length = min(seconds, duration)
+        let length = min(seconds, duration - start)
         guard length > 0 else { return ConvertResult(source: path, output: nil, bytes: 0, pixelSize: .zero, message: "Not a readable video") }
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -197,7 +198,7 @@ public enum MediaConverter {
         CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
         var size = CGSize.zero
         for i in 0..<count {
-            let t = CMTime(seconds: Double(i) / fps, preferredTimescale: 600)
+            let t = CMTime(seconds: start + Double(i) / fps, preferredTimescale: 600)
             guard let frame = try? await generator.image(at: t).image else { continue }
             size = CGSize(width: frame.width, height: frame.height)
             CGImageDestinationAddImage(dest, frame, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 1 / fps]] as CFDictionary)

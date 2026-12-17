@@ -117,7 +117,7 @@ public enum VideoCompressor {
         }
         _ = box
         if reader.status == .failed { writer.cancelWriting(); throw ShrinkError.failed(reader.error?.localizedDescription ?? "Couldn't read the video") }
-        await writer.finishWriting()
+        await writer.finishWriting(); WriterLeftovers.remove(for: writer.outputURL)
         if writer.status != .completed { throw ShrinkError.failed(writer.error?.localizedDescription ?? "Couldn't write the video") }
     }
 

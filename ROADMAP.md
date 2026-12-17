@@ -6,6 +6,7 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 
 ## Done
 
+- **2.1**: Recorder: pause and resume, see yourself, click rings and shortcuts, sound test and silence warnings, disk space checks. Edit a video: trim, fit a size limit, GIF, subtitles on the Mac only, cleaner sound. Saving a video no longer leaves a hidden second copy.
 - **2.0**: **Share Safely** (what a file gives away, with one button to fix it; cover faces and text for good; mark up pictures; copy text off the screen) and more **PDF Tools**: arrange pages, sign and fill in, passwords, page numbers, watermark, pictures to PDF and back.
 - **1.9**: **Find & Organise**: find files by what you remember, rename many at once, names suggested from what's inside (fixed rules, shown to you), sort loose files into folders, see where files came from, and every screenshot in one place. All previewed and undoable.
 - **1.8**: **Full Checkup** ("Is my Mac OK?" answered in one sentence, then each check in plain words), battery health, health over time, what's slowing your Mac, a backup reminder, a checkup PDF without names or serial numbers, and optional Quick Scans on a schedule that never clean by themselves.

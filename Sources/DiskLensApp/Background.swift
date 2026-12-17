@@ -239,6 +239,7 @@ struct MenuBarContent: View {
                 Text("Grew most since the last scan: \(grew.name) +\(ByteFormat.string(grew.bytes))").font(.caption).foregroundStyle(.secondary)
             }
             if model.recorder.isRecording {
+                Button { model.recorder.togglePause() } label: { Label(model.recorder.isPaused ? "Resume Recording" : "Pause Recording", systemImage: model.recorder.isPaused ? "play.fill" : "pause.fill") }
                 Button { Task { await model.recorder.stop() } } label: { Label("Stop Recording", systemImage: "stop.fill") }
                     .buttonStyle(SoftButtonStyle(tint: Theme.danger))
             }

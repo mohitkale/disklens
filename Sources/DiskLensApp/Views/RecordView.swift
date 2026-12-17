@@ -35,6 +35,7 @@ struct RecordView: View {
         }
         .background(PageBackground())
         .navigationTitle("Screen Recorder")
+        .sheet(isPresented: Binding { model.editor.url != nil } set: { if !$0 { model.editor.close() } }) { VideoEditView(m: model.editor) }
         .task { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             let hadAccess = model.hasScreenAccess
@@ -226,6 +227,21 @@ private struct AudioCard: View {
                 Text("Both are mixed into one sound track, so the video plays the same everywhere.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if model.systemAudio || model.useMicrophone {
+                HStack(spacing: 12) {
+                    Button(model.isTesting ? "Listening…" : "Test Sound") { Task { await model.testSound() } }.buttonStyle(SoftButtonStyle()).disabled(model.isTesting)
+                        .help("Listens for four seconds. Nothing is recorded.")
+                    if model.isTesting {
+                        if model.useMicrophone { LevelMeter(db: model.levels.microphone, symbol: "mic.fill") }
+                        if model.systemAudio { LevelMeter(db: model.levels.system, symbol: "speaker.wave.2.fill") }
+                        Text("Say something").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let r = model.testResult {
+                    Label(r.text, systemImage: r.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").font(.caption).foregroundStyle(r.ok ? Theme.safe : Theme.review)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .disabled(model.isBusy)
     }
@@ -273,6 +289,7 @@ private struct CameraCard: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Toggle("Mirror the camera (like a video call)", isOn: $model.mirrorCamera)
+            if model.mode == .screenAndCamera { Toggle("Show me in a corner while I record", isOn: $model.showMe).help("Only you see it. The video has you where you placed the camera.") }
         }
         .disabled(model.isBusy)
     }
@@ -296,7 +313,22 @@ private struct OptionsCard: View {
                 Text("30 fps (smaller files)").tag(30)
                 Text("60 fps (smoother motion)").tag(60)
             }
-            if model.mode.includesScreen { Toggle("Show the pointer", isOn: $model.showCursor) }
+            if model.mode.includesScreen {
+                Toggle("Show the pointer", isOn: $model.showCursor)
+                Toggle("Show a ring where I click", isOn: $model.showClicks)
+                Toggle(isOn: $model.showKeys) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Show shortcuts I press, like ⌘S")
+                        Text("Ordinary typing is never shown, so passwords can't end up in the video.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if model.showKeys, !DemoData.isEnabled, !model.canSeeKeys {
+                    HStack {
+                        Text("macOS needs the Accessibility permission for this.").font(.caption).foregroundStyle(Theme.review)
+                        Button("Allow…") { model.askToSeeKeys() }.buttonStyle(.textLink).font(.caption)
+                    }
+                }
+            }
             Toggle("3-second countdown", isOn: $model.useCountdown)
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
@@ -307,6 +339,7 @@ private struct OptionsCard: View {
                 Spacer()
                 Button("Change…") { model.chooseFolder() }.buttonStyle(SoftButtonStyle())
             }
+            Text(model.spaceSentence).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .disabled(model.isBusy)
     }
@@ -334,7 +367,10 @@ private struct StageCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let saved = model.lastSaved {
-                SavedRow(recording: saved, highlight: true)
+                SavedRow(recording: saved, highlight: true, onEdit: { model.editor.open(saved.url) })
+            }
+            if let note = model.soundNote {
+                Label(note, systemImage: "speaker.slash").font(.callout).foregroundStyle(Theme.review).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 12) {
                 recordButton
@@ -362,6 +398,7 @@ private struct StageCard: View {
             Button { model.cancelCountdown() } label: { Label("Cancel", systemImage: "xmark") }.buttonStyle(SoftButtonStyle(large: true))
         case .recording:
             Button { Task { await model.stop() } } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(RecordButtonStyle())
+            Button(model.isPaused ? "Resume" : "Pause") { model.togglePause() }.buttonStyle(SoftButtonStyle(large: true))
         case .saving:
             ProgressView().controlSize(.small)
         }
@@ -535,6 +572,7 @@ private struct RecentsCard: View {
             HStack {
                 SectionHeader(title: "Recordings", subtitle: model.recents.isEmpty ? nil : summary, symbol: "film")
                 Spacer()
+                Button("Edit Another Video…") { model.editor.choose() }.buttonStyle(.textLink)
                 Button("Open Folder") {
                     try? FileManager.default.createDirectory(at: model.folder, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(model.folder)
@@ -548,12 +586,20 @@ private struct RecentsCard: View {
                 VStack(spacing: 6) {
                     ForEach(shown) { recording in
                         SavedRow(recording: recording, highlight: false, model: model,
-                                 onRename: { startRename(recording) }, onTrash: { pendingTrash = [recording] })
+                                 onEdit: { model.editor.open(recording.url) }, onRename: { startRename(recording) }, onTrash: { pendingTrash = [recording] })
                     }
                 }
                 if model.recents.count > 8 {
                     Button(showAll ? "Show fewer" : "Show all \(model.recents.count)") { showAll.toggle() }
                         .buttonStyle(.link)
+                }
+            }
+            if !model.leftovers.isEmpty {
+                HStack(alignment: .top) {
+                    Text("Saving earlier recordings left \(model.leftovers.count == 1 ? "an extra copy" : "\(model.leftovers.count) extra copies") in this folder, using \(ByteFormat.string(model.leftovers.reduce(0) { $0 + $1.bytes })). New recordings don't do this, and the recordings listed here don't need \(model.leftovers.count == 1 ? "it" : "them").")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Move to Trash…") { pendingTrash = model.leftovers }.buttonStyle(.textLink).font(.caption)
                 }
             }
             if let note = model.recentsNote {
@@ -634,6 +680,7 @@ private struct SavedRow: View {
     let recording: RecentRecording
     let highlight: Bool
     var model: RecorderModel? = nil
+    var onEdit: (() -> Void)? = nil
     var onRename: (() -> Void)? = nil
     var onTrash: (() -> Void)? = nil
 
@@ -654,6 +701,7 @@ private struct SavedRow: View {
             }
             Spacer()
             Button("Play") { NSWorkspace.shared.open(recording.url) }.buttonStyle(SoftButtonStyle())
+            if let onEdit { Button("Edit", action: onEdit).buttonStyle(SoftButtonStyle()).help("Trim, make a GIF, shrink, add subtitles or clean up the sound") }
             Button { NSWorkspace.shared.activateFileViewerSelecting([recording.url]) } label: { Image(systemName: "folder") }
                 .buttonStyle(SoftButtonStyle()).help("Show in Finder")
             if let onRename {
@@ -670,6 +718,7 @@ private struct SavedRow: View {
         .contextMenu {
             Button("Play") { NSWorkspace.shared.open(recording.url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([recording.url]) }
+            if let onEdit { Button("Edit…", action: onEdit) }
             if let onRename { Button("Rename…", action: onRename) }
             if let onTrash { Divider(); Button("Move to Trash", role: .destructive, action: onTrash) }
         }
