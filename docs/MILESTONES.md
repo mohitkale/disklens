@@ -1,6 +1,6 @@
 # Milestones
 
-What comes after 1.5, in order. Each milestone can ship on its own. Sizes: **S** small, **M** medium, **L** large.
+What came after 1.5, in order. All seven milestones shipped together in 3.0. Sizes: **S** small, **M** medium, **L** large.
 
 ## Rules for every task
 
@@ -25,7 +25,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 ---
 
-## M1 · Recorder release (1.6)
+## M1 · Recorder release (3.0)
 
 *Record your screen, and install with one command.*
 
@@ -36,7 +36,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** it installs from a download and from Homebrew, the first-launch step is explained, and an upgraded 1.5 keeps its history and settings.
 
-## M2 · Undo and Trust (1.7)
+## M2 · Undo and Trust (3.0)
 
 *Change your mind, and know who made your apps.*
 
@@ -52,7 +52,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** a mixed cleanup can be fully undone, with files matching byte for byte.
 
-## M3 · Full Checkup and Health over time (1.8)
+## M3 · Full Checkup and Health over time (3.0)
 
 *One button that answers "is my Mac OK?"*
 
@@ -70,7 +70,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** every check has been tested in its good, bad and unreadable states.
 
-## M4 · Find and organise (1.9)
+## M4 · Find and organise (3.0)
 
 *Less hunting, no mystery file names.*
 
@@ -85,7 +85,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** renaming and organising 500 test files can be undone completely.
 
-## M5 · PDF and privacy tools (2.0)
+## M5 · PDF and privacy tools (3.0)
 
 *Finish paperwork and share safely, with nothing uploaded.*
 
@@ -102,7 +102,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** covered text can't be recovered from the saved file by search, copy or text recognition.
 
-## M6 · Recorder and media, part two (2.1)
+## M6 · Recorder and media, part two (3.0)
 
 *Record it, tidy it, send it, in one place.*
 
@@ -120,7 +120,7 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 **Done when** a long recording with pauses keeps sound and picture in sync.
 
-## M7 · Quick access (2.2)
+## M7 · Quick access (3.0)
 
 *Every tool a few keys away.*
 

@@ -1,6 +1,6 @@
 cask "disklens" do
-  version "1.6.0"
-  sha256 "8ccfe29c1086b8a421029221e109a90937fb409fea48a5a681069f65bf5c3ef3"
+  version "3.0.0"
+  sha256 "0f8b7165b9f6a55a91ca749c671a19d60c648db8fd4e8937b2e0f3a2858f7cf5"
 
   url "https://github.com/mohitkale/disklens/releases/download/v#{version}/DiskLens-#{version}-macOS.zip"
   name "DiskLens"

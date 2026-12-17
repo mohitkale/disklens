@@ -6,12 +6,14 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 
 ## Done
 
-- **2.1**: Recorder: pause and resume, see yourself, click rings and shortcuts, sound test and silence warnings, disk space checks. Edit a video: trim, fit a size limit, GIF, subtitles on the Mac only, cleaner sound. Saving a video no longer leaves a hidden second copy.
-- **2.0**: **Share Safely** (what a file gives away, with one button to fix it; cover faces and text for good; mark up pictures; copy text off the screen) and more **PDF Tools**: arrange pages, sign and fill in, passwords, page numbers, watermark, pictures to PDF and back.
-- **1.9**: **Find & Organise**: find files by what you remember, rename many at once, names suggested from what's inside (fixed rules, shown to you), sort loose files into folders, see where files came from, and every screenshot in one place. All previewed and undoable.
-- **1.8**: **Full Checkup** ("Is my Mac OK?" answered in one sentence, then each check in plain words), battery health, health over time, what's slowing your Mac, a backup reminder, a checkup PDF without names or serial numbers, and optional Quick Scans on a schedule that never clean by themselves.
-- **1.7**: **Undo from History** (files go back where they were, with a reason when they can't), **bring files back from an archive** (every file checked, nothing overwritten), **Trust Check** (who made each app, whether Apple checked it, where you downloaded it; all read offline), and startup items whose app is gone.
-- **1.6**: **Screen Recorder** (screen, window or part of the screen; camera overlay; computer audio and microphone; rename and bulk Trash) and a **Homebrew** install.
+- **3.0**, a big one:
+  - **Quick access**: a launcher that works from any app, drop any file to see what suits it, Apple Shortcuts actions, more Finder services, a jobs list, Keep Awake, bigger pages
+  - Recorder: pause and resume, see yourself, click rings and shortcuts, sound test and silence warnings, disk space checks. Edit a video: trim, fit a size limit, GIF, subtitles on the Mac only, cleaner sound. Saving a video no longer leaves a hidden second copy.
+  - **Share Safely** (what a file gives away, with one button to fix it; cover faces and text for good; mark up pictures; copy text off the screen) and more **PDF Tools**: arrange pages, sign and fill in, passwords, page numbers, watermark, pictures to PDF and back.
+  - **Find & Organise**: find files by what you remember, rename many at once, names suggested from what's inside (fixed rules, shown to you), sort loose files into folders, see where files came from, and every screenshot in one place. All previewed and undoable.
+  - **Full Checkup** ("Is my Mac OK?" answered in one sentence, then each check in plain words), battery health, health over time, what's slowing your Mac, a backup reminder, a checkup PDF without names or serial numbers, and optional Quick Scans on a schedule that never clean by themselves.
+  - **Undo from History** (files go back where they were, with a reason when they can't), **bring files back from an archive** (every file checked, nothing overwritten), **Trust Check** (who made each app, whether Apple checked it, where you downloaded it; all read offline), and startup items whose app is gone.
+  - **Screen Recorder** (screen, window or part of the screen; camera overlay; computer audio and microphone; rename and bulk Trash) and a **Homebrew** install.
 - **1.0**: full scan, Quick Scan / Quick Clean, Safe / Review first / Leave alone, dependency details for every item, the review sheet with safety checks, Explore with Spotlight search, History with trends, a universal app.
 - **1.2**: **Media Studio**: events → video (title, zoom-and-pan, crossfades, music, free up space afterwards), collages, and converting and resizing photos and videos (formats, sizes, target file size, GIF).
 - **1.5**: **Health** (drive health from the SSD's own report, "System Data" explained, archive to an external drive with verified copies, watched folders), big files untouched for a year, Messages attachments, a weekly summary notification.
@@ -40,10 +42,10 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 - [x] Batch photo enhancement (exposure, colour, noise), with a before/after slider (1.3)
 
 ### What's next
-- [x] A launcher with a shortcut that works in every app, and drop any file to see what DiskLens can do with it (2.2)
-- [x] Actions for Apple Shortcuts, and more Finder services (2.2)
-- [x] A list of jobs, Keep Awake, and what's stopping your Mac from sleeping (2.2)
-- [x] Keyboard, VoiceOver and larger pages (2.2)
+- [x] A launcher with a shortcut that works in every app, and drop any file to see what DiskLens can do with it (3.0)
+- [x] Actions for Apple Shortcuts, and more Finder services (3.0)
+- [x] A list of jobs, Keep Awake, and what's stopping your Mac from sleeping (3.0)
+- [x] Keyboard, VoiceOver and larger pages (3.0)
 
 Everything planned in [docs/MILESTONES.md](docs/MILESTONES.md) is built. Only signing with a Developer ID is left, and it's optional.
 

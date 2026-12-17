@@ -75,6 +75,18 @@
     <td width="50%"><b>Review before cleaning</b>: every item is re-checked, and risks are spelled out<br><img src="docs/screenshots/review-sheet.png" alt="Review before cleaning"></td>
   </tr>
   <tr>
+    <td><b>Find a tool</b>: press ⌃⌥D anywhere, type a word, press Return<br><img src="docs/screenshots/launcher.png" alt="Find a tool"></td>
+    <td><b>Drop any file</b>: see what DiskLens can do with it<br><img src="docs/screenshots/launcher-files.png" alt="Drop any file"></td>
+  </tr>
+  <tr>
+    <td><b>Before You Share</b>: what a file gives away, with one button to fix it<br><img src="docs/screenshots/share.png" alt="Before You Share"></td>
+    <td><b>Find & Organise</b>: find files by what you remember about them<br><img src="docs/screenshots/organise.png" alt="Find & Organise"></td>
+  </tr>
+  <tr>
+    <td><b>Edit a recording</b>: trim, shrink, make a GIF, write subtitles, clean up the sound<br><img src="docs/screenshots/video-trim.png" alt="Edit a recording"></td>
+    <td><b>Arrange PDF pages</b>: reorder, turn, remove, or save some on their own<br><img src="docs/screenshots/pdf-pages.png" alt="Arrange PDF pages"></td>
+  </tr>
+  <tr>
     <td><b>Privacy Shield</b>: what your files reveal, and the places they point to<br><img src="docs/screenshots/privacy.png" alt="Privacy Shield"></td>
     <td><b>Remove info safely</b>: location only, or everything that identifies you<br><img src="docs/screenshots/privacy-sheet.png" alt="Privacy Shield clean options"></td>
   </tr>
@@ -99,7 +111,7 @@
     <td><b>Recordings</b>: play, rename, or move several to the Trash at once<br><img src="docs/screenshots/record-list.png" alt="List of recordings"></td>
   </tr>
   <tr>
-    <td><b>Health</b>: drive health, "System Data" explained, archive, watched folders<br><img src="docs/screenshots/health.png" alt="Drive health and System Data explained"></td>
+    <td><b>Full Checkup</b>: "Is my Mac OK?" in one sentence, then what to do<br><img src="docs/screenshots/health.png" alt="Drive health and System Data explained"></td>
     <td><b>Shrink</b>: estimated savings for every big file<br><img src="docs/screenshots/shrink.png" alt="Shrink"></td>
   </tr>
   <tr>
