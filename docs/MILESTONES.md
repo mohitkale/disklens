@@ -124,13 +124,13 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *Every tool a few keys away.*
 
-- [ ] **M** **Quick launcher:** a keyboard shortcut, type "shrink" or "blur", press Return
-- [ ] **M** Drop any file on the app and see the tools that suit it
-- [ ] **M** Apple Shortcuts actions for the main tools
-- [ ] **S** More Finder services: Compress, Convert, Capture Text
-- [ ] **M** Jobs list: what's running, what finished, and what was saved
-- [ ] **S** Keep Awake, and "what's stopping my Mac from sleeping"
-- [ ] **M** Accessibility pass: VoiceOver, keyboard only, larger text
+- [x] **M** **Quick launcher:** a keyboard shortcut, type "shrink" or "blur", press Return
+- [x] **M** Drop any file on the app and see the tools that suit it
+- [x] **M** Apple Shortcuts actions for the main tools
+- [x] **S** More Finder services: Compress, Convert, Capture Text
+- [x] **M** Jobs list: what's running, what finished, and what was saved
+- [x] **S** Keep Awake, and "what's stopping my Mac from sleeping"
+- [x] **M** Accessibility pass: VoiceOver, keyboard only, larger text
 
 **Done when** every main tool can be started without the mouse.
 

@@ -3,7 +3,9 @@ import DiskLensCore
 import SwiftUI
 
 struct DiskLensApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
+    @AppStorage(Zoom.key) private var zoom = 1.0
     @AppStorage(Prefs.showMenuBar) private var showMenuBar = true
 
     init() {
@@ -26,8 +28,12 @@ struct DiskLensApp: App {
                 }
         }
         .windowToolbarStyle(.unified)
+        // Opened files go to the launcher, not to a second window.
+        .handlesExternalEvents(matching: [])
         .commands {
             CommandGroup(after: .newItem) {
+                Button("Find a Tool…") { LauncherPanel.shared.show() }
+                    .keyboardShortcut("l")
                 Button("Scan Now") { Task { await model.scan() } }
                     .keyboardShortcut("r")
                     .disabled(model.isBusy)
@@ -36,6 +42,17 @@ struct DiskLensApp: App {
                     .disabled(model.isBusy)
                 Button("Capture Text from Screen") { model.captureText() }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
+            }
+            CommandGroup(before: .toolbar) {
+                Button("Bigger") { zoom = Zoom.next(zoom, 1) }.keyboardShortcut("+").disabled(zoom >= Zoom.steps.last!)
+                Button("Smaller") { zoom = Zoom.next(zoom, -1) }.keyboardShortcut("-").disabled(zoom <= 1)
+                Button("Actual Size") { zoom = 1 }.keyboardShortcut("0")
+                Divider()
+            }
+            CommandMenu("Go") {
+                ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { i, s in
+                    if i < 9 { Button(s.title) { model.section = s }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) } else { Button(s.title) { model.section = s } }
+                }
             }
         }
 
@@ -55,6 +72,8 @@ struct DiskLensApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @State private var dropping = false
 
     var body: some View {
         @Bindable var model = model
@@ -73,7 +92,7 @@ struct ContentView: View {
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230)
         } detail: {
-            switch model.section {
+            Zoomed { switch model.section {
             case .overview: OverviewView()
             case .cleanup: CleanupView()
             case .shrink: ShrinkView()
@@ -88,9 +107,10 @@ struct ContentView: View {
             case .record: RecordView()
             case .explore: ExploreView()
             case .history: HistoryView()
-            }
+            } }
         }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) { JobsButton() }
             ToolbarItem(placement: .primaryAction) { ScanControls() }
         }
         .sheet(isPresented: Binding(get: { model.plan != nil }, set: { if !$0 { model.dismissPlan() } })) {
@@ -102,6 +122,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshAccess()
         }
+        // Pages with their own drop area take files themselves; anywhere else, DiskLens shows what it can do with them.
+        .dropDestination(for: URL.self) { urls, _ in model.offerTools(for: urls); return true } isTargeted: { dropping = $0 }
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.brandStart, lineWidth: dropping ? 3 : 0).allowsHitTesting(false))
+        .onAppear { model.setUpLauncher { openWindow(id: "main") } }
     }
 
     private func sectionHelp(_ section: AppSection) -> String {

@@ -79,7 +79,9 @@ extension AppModel {
         guard !DemoData.isEnabled, !shrinking.contains(c.path) else { return }
         shrinking.insert(c.path)
         defer { shrinking.remove(c.path) }
+        let job = JobCenter.shared.start("Shrink \(c.name)", "arrow.down.right.and.arrow.up.left")
         let r = await ShrinkFinder.makeSmaller(c)
+        JobCenter.shared.finish(job, results: [(r.ok, r.output, r.ok ? "\(ByteFormat.string(r.before)) → \(ByteFormat.string(r.after))" : r.message)])
         shrinkResults[c.path] = FileOutcome(ok: r.ok, outputs: r.output.map { [$0] } ?? [], before: r.before, after: r.after,
                                             message: r.message, method: r.method)
         if r.ok {
@@ -189,6 +191,7 @@ extension AppModel {
         pdfResults = [:]
         let files = pdfFiles
         pdfProgress = (0, files.count)
+        let job = JobCenter.shared.start("\(pdfTool.title): \(Tool.describe(files))", pdfTool.symbol)
         switch pdfTool {
         case .merge:
             let first = URL(fileURLWithPath: files[0])
@@ -251,6 +254,7 @@ extension AppModel {
                                         after: r.output.map(fileSize) ?? 0, message: r.message, method: r.verified ? "checked: the words can't be found in the result" : "")
         }
         pdfProgress = nil
+        JobCenter.shared.finish(job, results: files.compactMap { pdfResults[$0] }.map { ($0.ok, $0.outputs.first, $0.message) })
         let ok = pdfResults.values.filter(\.ok).count
         if ok > 0 {
             addLog(LogEntry(title: "PDF \(pdfTool.title.lowercased()): \(ok) file\(ok == 1 ? "" : "s")", bytes: 0, outcome: .freed,
@@ -308,6 +312,7 @@ extension AppModel {
         try? FileManager.default.createDirectory(at: cutoutFolder, withIntermediateDirectories: true)
         cutoutResults = []
         cutoutProgress = (0, cutoutItems.count)
+        let job = JobCenter.shared.start("Cut out \(cutoutItems.count) photo\(cutoutItems.count == 1 ? "" : "s")", "person.crop.rectangle")
         let folder = cutoutFolder, color = cutoutColor
         for (i, item) in cutoutItems.enumerated() {
             let r: ConvertResult
@@ -323,6 +328,7 @@ extension AppModel {
             cutoutProgress = (i + 1, cutoutItems.count)
         }
         cutoutProgress = nil
+        JobCenter.shared.finish(job, results: cutoutResults.map { ($0.ok, $0.output, $0.message) })
         let ok = cutoutResults.filter(\.ok).count
         addLog(LogEntry(title: "Cut out \(ok) photo\(ok == 1 ? "" : "s")", bytes: 0, outcome: .freed,
                         detail: "Saved to \(folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))"))

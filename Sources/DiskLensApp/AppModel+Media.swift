@@ -167,16 +167,19 @@ extension AppModel {
         let safeTitle = (videoOptions.title?.isEmpty == false ? videoOptions.title! : event.title)
             .components(separatedBy: CharacterSet(charactersIn: "/:\\?%*|\"<>")).joined(separator: "-")
         let output = MediaConverter.uniqueURL(folder.appendingPathComponent(safeTitle + ".mp4"))
+        let job = JobCenter.shared.start("Make the video “\(safeTitle)”", "film")
         do {
             let result = try await VideoBuilder.build(items: items, options: videoOptions, output: output) { p in
-                Task { @MainActor [weak self] in self?.videoJob?.progress = p }
+                Task { @MainActor [weak self] in self?.videoJob?.progress = p; JobCenter.shared.update(job, p) }
             }
             videoJob?.result = result
             videoJob?.phase = .finished
+            JobCenter.shared.finish(job, "Saved in Movies → DiskLens", outputs: [output.path])
             addLog(LogEntry(title: "Created video “\(safeTitle)”", bytes: 0, outcome: .freed,
                             detail: "\(items.count) items → \(String(format: "%.0f", result.duration)) s video in ~/Movies/DiskLens"))
         } catch {
             videoJob?.phase = .failed(error.localizedDescription)
+            JobCenter.shared.finish(job, ok: false, error.localizedDescription)
         }
     }
 
@@ -311,6 +314,7 @@ extension AppModel {
         try? FileManager.default.createDirectory(at: convertFolder, withIntermediateDirectories: true)
         convertResults = []
         convertProgress = (0, convertFiles.count)
+        let job = JobCenter.shared.start("Convert \(Tool.describe(convertFiles))", "arrow.triangle.2.circlepath")
         for path in convertFiles {
             let result: ConvertResult
             if Self.isVideo(path) {
@@ -328,8 +332,10 @@ extension AppModel {
             }
             convertResults.append(result)
             convertProgress = (convertResults.count, convertFiles.count)
+            JobCenter.shared.update(job, Double(convertResults.count) / Double(max(1, convertFiles.count)))
         }
         convertProgress = nil
+        JobCenter.shared.finish(job, results: convertResults.map { ($0.ok, $0.output, $0.message) })
         let ok = convertResults.filter(\.ok).count
         addLog(LogEntry(title: "Converted \(ok) file\(ok == 1 ? "" : "s")", bytes: 0, outcome: .freed,
                         detail: "Saved to \(convertFolder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")); originals unchanged"))
@@ -381,6 +387,7 @@ extension AppModel {
         try? FileManager.default.createDirectory(at: enhanceFolder, withIntermediateDirectories: true)
         enhanceResults = []
         enhanceProgress = (0, enhanceItems.count)
+        let job = JobCenter.shared.start("Enhance \(enhanceItems.count) photo\(enhanceItems.count == 1 ? "" : "s")", "wand.and.stars")
         let options = enhanceOptions, folder = enhanceFolder, strip = enhanceRemovePrivate
         for (i, item) in enhanceItems.enumerated() {
             let result: ConvertResult
@@ -396,6 +403,7 @@ extension AppModel {
             enhanceProgress = (i + 1, enhanceItems.count)
         }
         enhanceProgress = nil
+        JobCenter.shared.finish(job, results: enhanceResults.map { ($0.ok, $0.output, $0.message) })
         let ok = enhanceResults.filter(\.ok).count
         addLog(LogEntry(title: "Enhanced \(ok) photo\(ok == 1 ? "" : "s")", bytes: 0, outcome: .freed,
                         detail: "Saved to \(folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")). Originals unchanged."))

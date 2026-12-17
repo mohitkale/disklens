@@ -40,7 +40,12 @@ Have an idea or want something sooner? [Open an issue](https://github.com/mohitk
 - [x] Batch photo enhancement (exposure, colour, noise), with a before/after slider (1.3)
 
 ### What's next
-The full plan, with tasks, is in [docs/MILESTONES.md](docs/MILESTONES.md): recorder improvements, and quick access.
+- [x] A launcher with a shortcut that works in every app, and drop any file to see what DiskLens can do with it (2.2)
+- [x] Actions for Apple Shortcuts, and more Finder services (2.2)
+- [x] A list of jobs, Keep Awake, and what's stopping your Mac from sleeping (2.2)
+- [x] Keyboard, VoiceOver and larger pages (2.2)
+
+Everything planned in [docs/MILESTONES.md](docs/MILESTONES.md) is built. Only signing with a Developer ID is left, and it's optional.
 
 ## Sibling apps (separate repos)
 

@@ -257,9 +257,9 @@ struct PathActions: View {
 
     var body: some View {
         if path.hasPrefix("/") {
-            Button { model.reveal(path) } label: { Image(systemName: "folder") }
+            Button { model.reveal(path) } label: { Image(systemName: "folder").accessibilityLabel("Show \((path as NSString).lastPathComponent) in Finder") }
                 .buttonStyle(IconButtonStyle()).help("Show \((path as NSString).lastPathComponent) in Finder")
-            Button { model.copyPath(path) } label: { Image(systemName: "doc.on.doc") }
+            Button { model.copyPath(path) } label: { Image(systemName: "doc.on.doc").accessibilityLabel("Copy the path of \((path as NSString).lastPathComponent)") }
                 .buttonStyle(IconButtonStyle()).help("Copy the full path")
         }
     }

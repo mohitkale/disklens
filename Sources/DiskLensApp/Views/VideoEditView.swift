@@ -26,7 +26,7 @@ struct VideoEditView: View {
                 if DemoData.isEnabled { LinearGradient(colors: [Theme.brandStart.opacity(0.4), Theme.brandEnd.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing) } else { PlayerView(player: m.player) }
             }
             .frame(height: 290).clipShape(RoundedRectangle(cornerRadius: 10))
-            Picker("", selection: $m.tab) { ForEach(VideoEditModel.Tab.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden()
+            Picker("Tool", selection: $m.tab) { ForEach(VideoEditModel.Tab.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden()
             VStack(alignment: .leading, spacing: 12) {
                 switch m.tab {
                 case .trim: range; note("Saves the part between the two marks. The original stays as it is."); action("Save Trimmed Copy", "scissors", off: span < 0.1, m.trim)

@@ -53,7 +53,7 @@ struct PDFToolsView: View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: model.pdfTool == .merge ? "PDFs, in order" : model.pdfTool.isSingle ? "PDF" : model.pdfTool == .pictures ? "Pictures or PDFs" : "PDFs",
-                          subtitle: model.pdfFiles.isEmpty ? model.pdfTool == .pictures ? "Pictures become one PDF. Each PDF becomes a folder of pictures." : "Drop PDFs here or choose them." : model.pdfTool == .merge ? "Drag to change the order." : nil,
+                          subtitle: model.pdfFiles.isEmpty ? model.pdfTool == .pictures ? "Pictures become one PDF. Each PDF becomes a folder of pictures." : "Drop PDFs here or choose them." : model.pdfTool == .merge ? "Drag, or use the arrows, to change the order." : nil,
                           symbol: "doc.richtext")
             if model.pdfFiles.isEmpty {
                 VStack(spacing: 10) {
@@ -117,7 +117,7 @@ struct PDFToolsView: View {
                 TextField("Watermark, e.g. DRAFT (optional)", text: $model.stampWatermark).textFieldStyle(.roundedBorder)
                 note("Drawn into the page, so it can't be clicked away. Text, links and the table of contents keep working.")
             case .password:
-                Picker("", selection: $model.passwordRemoves) { Text("Add a password").tag(false); Text("Remove one you know").tag(true) }.pickerStyle(.segmented).labelsHidden()
+                Picker("What to do", selection: $model.passwordRemoves) { Text("Add a password").tag(false); Text("Remove one you know").tag(true) }.pickerStyle(.segmented).labelsHidden()
                 SecureField("Password", text: $model.pdfPassword).textFieldStyle(.roundedBorder)
                 if !model.passwordRemoves {
                     SecureField("Same password again", text: $model.pdfPasswordAgain).textFieldStyle(.roundedBorder)
@@ -125,7 +125,7 @@ struct PDFToolsView: View {
                 }
                 note(model.passwordRemoves ? "Saves a copy that opens without it. The original keeps its password." : "Saves an encrypted copy. The original stays without a password, so delete it if it shouldn't be read. DiskLens doesn't keep the password and can't recover it.")
             case .compress:
-                Picker("", selection: $model.pdfLevel) {
+                Picker("How small", selection: $model.pdfLevel) {
                     ForEach(PDFTools.Level.allCases) { Text($0.label).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().handCursor()
                 Text(model.pdfLevel.detail).font(.caption).foregroundStyle(.secondary)
@@ -269,7 +269,13 @@ private struct PDFFileRow: View {
                 Button("Show") { NSWorkspace.shared.activateFileViewerSelecting(out.map { URL(fileURLWithPath: $0) }) }
                     .buttonStyle(.textLink).font(.caption).help("Show the new file\(out.count == 1 ? "" : "s") in Finder")
             }
-            Button { model.pdfFiles.removeAll { $0 == path }; model.pdfResults[path] = nil } label: { Image(systemName: "xmark") }
+            if model.pdfTool == .merge, let i = model.pdfFiles.firstIndex(of: path) {
+                Button { model.pdfFiles.swapAt(i, i - 1) } label: { Image(systemName: "chevron.up").accessibilityLabel("Move \((path as NSString).lastPathComponent) up") }
+                    .buttonStyle(IconButtonStyle()).help("Earlier in the merged PDF").disabled(i == 0)
+                Button { model.pdfFiles.swapAt(i, i + 1) } label: { Image(systemName: "chevron.down").accessibilityLabel("Move \((path as NSString).lastPathComponent) down") }
+                    .buttonStyle(IconButtonStyle()).help("Later in the merged PDF").disabled(i + 1 == model.pdfFiles.count)
+            }
+            Button { model.pdfFiles.removeAll { $0 == path }; model.pdfResults[path] = nil } label: { Image(systemName: "xmark").accessibilityLabel("Remove \((path as NSString).lastPathComponent) from the list") }
                 .buttonStyle(IconButtonStyle()).help("Remove from the list")
         }
         .padding(6)

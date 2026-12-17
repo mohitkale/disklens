@@ -172,7 +172,7 @@ private struct DuplicateGroupCard: View {
                 let selected = model.isDuplicateSelected(file.path)
                 let clone = group.clonePaths.contains(file.path)
                 HStack(spacing: 10) {
-                    Toggle("", isOn: Binding(get: { selected }, set: { _ in model.toggleDuplicate(file, in: group) }))
+                    Toggle("Move \(file.path) to the Trash", isOn: Binding(get: { selected }, set: { _ in model.toggleDuplicate(file, in: group) }))
                         .labelsHidden().toggleStyle(.checkbox).handCursor()
                         .disabled(!model.canToggleDuplicate(file, in: group))
                         .help(model.canToggleDuplicate(file, in: group) ? "Move this copy to the Trash" : "At least one copy has to stay")

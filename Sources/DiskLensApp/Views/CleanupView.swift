@@ -204,7 +204,7 @@ struct FindingCard: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             if model.isSelectable(finding) || isChecked {
-                Toggle("", isOn: Binding(get: { isChecked }, set: { _ in model.toggleFinding(finding) }))
+                Toggle("Select \(finding.title)", isOn: Binding(get: { isChecked }, set: { _ in model.toggleFinding(finding) }))
                     .labelsHidden().toggleStyle(.checkbox).controlSize(.large)
                     .handCursor()
                     .help("Include in the cleanup you'll review")
@@ -271,7 +271,7 @@ struct FindingCard: View {
                         Divider().gridCellUnsizedAxes(.horizontal)
                         GridRow(alignment: .center) {
                             if finding.action.usesItems {
-                                Toggle("", isOn: Binding(get: { model.isSelected(item, in: finding) },
+                                Toggle("Select \(item.name)", isOn: Binding(get: { model.isSelected(item, in: finding) },
                                                          set: { model.setSelected($0, item: item, in: finding) }))
                                     .labelsHidden().toggleStyle(.checkbox).disabled(result != nil)
                                     .handCursor()

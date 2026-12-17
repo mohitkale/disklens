@@ -542,6 +542,7 @@ final class RecorderModel {
         do {
             let url = try await engine.stop()
             loadRecents()
+            JobCenter.shared.finish(JobCenter.shared.start("Screen recording", "record.circle"), "Saved \(url.lastPathComponent)", outputs: [url.path])
             lastSaved = recents.first { $0.url == url } ?? RecentRecording(url: url, bytes: 0, date: Date())
         } catch {
             self.error = error.localizedDescription

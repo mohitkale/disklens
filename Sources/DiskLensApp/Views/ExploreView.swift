@@ -37,7 +37,7 @@ struct ExploreView: View {
                     .textFieldStyle(.plain)
                     .onSubmit { Task { await deepSearch() } }
                 if !query.isEmpty {
-                    Button { query = ""; results = nil } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { query = ""; results = nil } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Clear the search") }
                         .buttonStyle(IconButtonStyle()).help("Clear the search")
                 }
             }
@@ -64,7 +64,7 @@ struct ExploreView: View {
 
     private var breadcrumb: some View {
         HStack(spacing: 6) {
-            Button { if !model.explorePath.isEmpty { model.explorePath.removeLast() } } label: { Image(systemName: "chevron.left") }
+            Button { if !model.explorePath.isEmpty { model.explorePath.removeLast() } } label: { Image(systemName: "chevron.left").accessibilityLabel("Back") }
                 .buttonStyle(IconButtonStyle())
                 .disabled(model.explorePath.isEmpty)
                 .help("Back")
@@ -150,7 +150,7 @@ private struct FolderList: View {
                             }
                             Text(ByteFormat.string(entry.bytes)).monospacedDigit().foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
                             PathActions(path: entry.path)
-                            Button { model.explorePath.append(entry.path) } label: { Image(systemName: "chevron.right") }
+                            Button { model.explorePath.append(entry.path) } label: { Image(systemName: "chevron.right").accessibilityLabel("Open \(entry.name)") }
                                 .buttonStyle(IconButtonStyle())
                                 .help("Open this folder")
                                 .disabled(!entry.isDirectory)
@@ -204,7 +204,7 @@ private struct SearchResults: View {
                         Text(entry.bytes > 0 ? ByteFormat.string(entry.bytes) : "—").monospacedDigit().foregroundStyle(.secondary)
                         PathActions(path: entry.path)
                         if entry.isDirectory {
-                            Button { model.explorePath = [entry.path] } label: { Image(systemName: "chevron.right") }
+                            Button { model.explorePath = [entry.path] } label: { Image(systemName: "chevron.right").accessibilityLabel("Open \((entry.path as NSString).lastPathComponent)") }
                                 .buttonStyle(IconButtonStyle()).help("Open this folder in Explore")
                         }
                     }

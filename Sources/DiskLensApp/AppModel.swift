@@ -124,6 +124,7 @@ final class AppModel {
     /// Share Safely and PDF signing (logic in AppModel+Share.swift).
     let share = ShareModel()
     let signing = SignModel()
+    let awake = AwakeModel()
     private(set) var snapshots: [Snapshot] = []
     private(set) var log: [LogEntry] = []
     var undoJob: UndoJob?

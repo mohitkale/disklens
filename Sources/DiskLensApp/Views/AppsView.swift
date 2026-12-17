@@ -118,7 +118,7 @@ private struct UninstallList: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search apps", text: $model.appSearch).textFieldStyle(.plain)
                 if !model.appSearch.isEmpty {
-                    Button { model.appSearch = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { model.appSearch = "" } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Clear the search") }
                         .buttonStyle(IconButtonStyle()).help("Clear search")
                 }
             }
@@ -271,7 +271,7 @@ private struct LeftoversList: View {
                 ForEach(model.orphanItems) { item in
                     let selected = model.orphanSelection.contains(item.path)
                     HStack(spacing: 10) {
-                        Toggle("", isOn: Binding(get: { selected }, set: { on in
+                        Toggle("Select \(item.usedBy ?? item.name)", isOn: Binding(get: { selected }, set: { on in
                             if on { model.orphanSelection.insert(item.path) } else { model.orphanSelection.remove(item.path) }
                         }))
                         .labelsHidden().toggleStyle(.checkbox).handCursor().help("Move this folder to the Trash")

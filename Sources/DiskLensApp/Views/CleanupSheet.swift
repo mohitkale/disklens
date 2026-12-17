@@ -195,7 +195,7 @@ private struct PlanRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Toggle("", isOn: Binding(get: { entry.included }, set: { on in
+                Toggle("Include \(entry.finding.title)", isOn: Binding(get: { entry.included }, set: { on in
                     if let i = model.plan?.entries.firstIndex(where: { $0.id == entry.id }) { model.plan?.entries[i].included = on }
                 }))
                 .labelsHidden().toggleStyle(.checkbox)

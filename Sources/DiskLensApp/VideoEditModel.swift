@@ -74,12 +74,14 @@ final class VideoEditModel {
         guard working == nil, url != nil, !DemoData.isEnabled else { return }
         player?.pause()
         (working, progress, message) = (what, 0, nil)
+        let entry = JobCenter.shared.start("\(what): \(url?.lastPathComponent ?? "")", "film")
         job = Task {
             do {
-                let (text, file) = try await work { p in Task { @MainActor in self.progress = p } }
+                let (text, file) = try await work { p in Task { @MainActor in self.progress = p; JobCenter.shared.update(entry, p) } }
                 message = (true, text, file)
+                JobCenter.shared.finish(entry, text, outputs: file.map { [$0.path] } ?? [])
                 onSaved?()
-            } catch { message = (false, error.localizedDescription, nil) }
+            } catch { message = (false, error.localizedDescription, nil); JobCenter.shared.finish(entry, ok: false, error.localizedDescription) }
             working = nil
         }
     }

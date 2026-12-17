@@ -158,7 +158,7 @@ private struct SourceCard: View {
     var body: some View {
         Card {
             SectionHeader(title: "What to record", symbol: "rectangle.on.rectangle")
-            Picker("", selection: $model.sourceKind) {
+            Picker("What to record", selection: $model.sourceKind) {
                 ForEach(RecorderModel.SourceKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -178,7 +178,7 @@ private struct SourceCard: View {
                         if model.windows.isEmpty { Text("No windows found").tag(CGWindowID?.none) }
                         ForEach(model.windows) { Text($0.label).lineLimit(1).tag(Optional($0.id)) }
                     }
-                    Button { Task { await model.loadSources() } } label: { Image(systemName: "arrow.clockwise") }
+                    Button { Task { await model.loadSources() } } label: { Image(systemName: "arrow.clockwise").accessibilityLabel("Refresh the list") }
                         .buttonStyle(.borderless).help("Refresh the list of windows")
                 }
                 Text("For a browser tab, choose its browser window: whichever tab is showing in it is recorded. To record one tab only, drag it into its own window first.")
@@ -262,7 +262,7 @@ private struct CameraCard: View {
             if model.mode == .screenAndCamera {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Shape").font(.callout.weight(.medium))
-                    Picker("", selection: Binding(get: { model.overlay.shape }, set: { model.setShape($0) })) {
+                    Picker("Camera shape", selection: Binding(get: { model.overlay.shape }, set: { model.setShape($0) })) {
                         Label("Circle", systemImage: "circle").tag(OverlayShape.circle)
                         Label("Square", systemImage: "square").tag(OverlayShape.square)
                         Label("Rectangle", systemImage: "rectangle").tag(OverlayShape.rectangle)
@@ -275,7 +275,7 @@ private struct CameraCard: View {
                         Spacer()
                         Text("\(Int((model.overlaySize * 100).rounded()))% of the height").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
-                    Slider(value: $model.overlaySize, in: 0.1...0.8)
+                    Slider(value: $model.overlaySize, in: 0.1...0.8).accessibilityLabel("Camera size")
                 }
                 HStack(spacing: 8) {
                     Text("Place").font(.callout.weight(.medium))
@@ -297,6 +297,7 @@ private struct CameraCard: View {
     private func corner(_ c: RecorderModel.Corner, _ symbol: String) -> some View {
         Button { model.move(to: c) } label: { Image(systemName: symbol).frame(width: 22, height: 18) }
             .buttonStyle(SoftButtonStyle())
+            .accessibilityLabel("Camera in the \(String(describing: c).replacingOccurrences(of: "L", with: " l").replacingOccurrences(of: "R", with: " r")) corner")
             .help("Move to the \(String(describing: c).replacingOccurrences(of: "L", with: " l").replacingOccurrences(of: "R", with: " r")) corner")
     }
 }
@@ -357,7 +358,7 @@ private struct StageCard: View {
                               subtitle: model.mode == .screenAndCamera ? "Drag the camera where you want it" : nil, symbol: "eye")
                 Spacer()
                 if model.mode.includesScreen {
-                    Button { Task { await model.refreshPreview() } } label: { Image(systemName: "arrow.clockwise") }
+                    Button { Task { await model.refreshPreview() } } label: { Image(systemName: "arrow.clockwise").accessibilityLabel("Refresh the preview") }
                         .buttonStyle(.borderless).help("Refresh the preview").disabled(model.isBusy)
                 }
             }
@@ -687,7 +688,7 @@ private struct SavedRow: View {
     var body: some View {
         HStack(spacing: 10) {
             if let model {
-                Toggle("", isOn: Binding(get: { model.selectedRecordings.contains(recording.url.path) }, set: { on in
+                Toggle("Select \(recording.url.lastPathComponent)", isOn: Binding(get: { model.selectedRecordings.contains(recording.url.path) }, set: { on in
                     if on { model.selectedRecordings.insert(recording.url.path) } else { model.selectedRecordings.remove(recording.url.path) }
                 }))
                 .toggleStyle(.checkbox).labelsHidden()
@@ -702,14 +703,14 @@ private struct SavedRow: View {
             Spacer()
             Button("Play") { NSWorkspace.shared.open(recording.url) }.buttonStyle(SoftButtonStyle())
             if let onEdit { Button("Edit", action: onEdit).buttonStyle(SoftButtonStyle()).help("Trim, make a GIF, shrink, add subtitles or clean up the sound") }
-            Button { NSWorkspace.shared.activateFileViewerSelecting([recording.url]) } label: { Image(systemName: "folder") }
+            Button { NSWorkspace.shared.activateFileViewerSelecting([recording.url]) } label: { Image(systemName: "folder").accessibilityLabel("Show \(recording.url.lastPathComponent) in Finder") }
                 .buttonStyle(SoftButtonStyle()).help("Show in Finder")
             if let onRename {
-                Button(action: onRename) { Image(systemName: "pencil") }
+                Button(action: onRename) { Image(systemName: "pencil").accessibilityLabel("Rename \(recording.url.lastPathComponent)") }
                     .buttonStyle(SoftButtonStyle()).help("Rename")
             }
             if let onTrash {
-                Button(action: onTrash) { Image(systemName: "trash") }
+                Button(action: onTrash) { Image(systemName: "trash").accessibilityLabel("Move \(recording.url.lastPathComponent) to Trash") }
                     .buttonStyle(SoftButtonStyle(tint: Theme.danger)).help("Move to Trash")
             }
         }

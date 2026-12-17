@@ -11,7 +11,7 @@ struct PDFPagesEditor: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                SectionHeader(title: "Pages", subtitle: "Drag to change the order. Click to pick pages to turn, remove or save on their own.", symbol: "square.grid.2x2")
+                SectionHeader(title: "Pages", subtitle: "Drag to change the order. Click to pick pages to turn, remove or save on their own. With the keyboard: Tab to a page, Space picks it, ⌥← and ⌥→ move it.", symbol: "square.grid.2x2")
                 Spacer()
                 let picked = model.pickedPages
                 Button { model.turnPages(-1) } label: { Image(systemName: "rotate.left") }.buttonStyle(IconButtonStyle()).help("Turn left").accessibilityLabel("Turn left").disabled(picked.isEmpty)
@@ -25,6 +25,15 @@ struct PDFPagesEditor: View {
                     ForEach(Array(model.pageEdits.enumerated()), id: \.element.id) { i, edit in
                         PageThumb(doc: doc, edit: edit, index: i, picked: model.pickedPages.contains(edit.id))
                             .onTapGesture { if model.pickedPages.remove(edit.id) == nil { model.pickedPages.insert(edit.id) } }
+                            .focusable()
+                            .onKeyPress(keys: [.space, .leftArrow, .rightArrow]) { press in
+                                if press.key == .space { if model.pickedPages.remove(edit.id) == nil { model.pickedPages.insert(edit.id) }; return .handled }
+                                guard press.modifiers.contains(.option) else { return .ignored }
+                                let to = press.key == .leftArrow ? i - 1 : i + 1
+                                if model.pageEdits.indices.contains(to) { model.pageEdits.swapAt(i, to) }
+                                return .handled
+                            }
+                            .accessibilityAction { if model.pickedPages.remove(edit.id) == nil { model.pickedPages.insert(edit.id) } }
                             .draggable(edit.id.uuidString)
                             .dropDestination(for: String.self) { items, _ in
                                 guard let id = items.first, let from = model.pageEdits.firstIndex(where: { $0.id.uuidString == id }), model.pageEdits[from].id != edit.id else { return false }

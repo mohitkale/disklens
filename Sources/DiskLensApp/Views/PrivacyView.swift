@@ -58,7 +58,7 @@ struct PrivacyView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "folder.fill").foregroundStyle(.secondary)
                     Text(path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).lineLimit(1)
-                    Button { model.removePrivacyFolder(path) } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { model.removePrivacyFolder(path) } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Remove \((path as NSString).lastPathComponent)") }
                         .buttonStyle(IconButtonStyle()).help("Don't check this folder")
                 }
                 .font(.callout)
@@ -228,7 +228,7 @@ private struct PrivacyRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Toggle("", isOn: Binding(get: { model.privacySelection.contains(report.path) },
+            Toggle("Select \(report.name)", isOn: Binding(get: { model.privacySelection.contains(report.path) },
                                      set: { on in if on { model.privacySelection.insert(report.path) } else { model.privacySelection.remove(report.path) } }))
                 .labelsHidden().toggleStyle(.checkbox).disabled(!report.canClean).handCursor()
                 .help(report.kind == .office ? "Include this file: removes the author, last editor, company and manager from its properties"
@@ -496,7 +496,7 @@ private struct SensitiveRow: View {
     var body: some View {
         let selected = model.sensitiveSelection.contains(finding.path)
         HStack(spacing: 12) {
-            Toggle("", isOn: Binding(get: { selected }, set: { on in
+            Toggle("Select \((finding.path as NSString).lastPathComponent)", isOn: Binding(get: { selected }, set: { on in
                 if on { model.sensitiveSelection.insert(finding.path) } else { model.sensitiveSelection.remove(finding.path) }
             }))
             .labelsHidden().toggleStyle(.checkbox).handCursor().help("Move this screenshot to the Trash")

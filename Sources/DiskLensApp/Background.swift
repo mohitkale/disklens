@@ -18,6 +18,7 @@ enum Prefs {
     static let lastBackupReminder = "lastBackupReminder"
     static let quickScanEvery = "quickScanEvery"
     static let lastQuickScan = "lastQuickScan"
+    static let launcherKey = "launcherKey"
 
     /// Notifications and login items need a real app bundle (not `swift run`).
     static var isBundled: Bool { Bundle.main.bundleURL.pathExtension == "app" }
@@ -56,6 +57,58 @@ final class ServiceProvider: NSObject {
                 alert.informativeText = problems.prefix(8).joined(separator: "\n")
                 alert.runModal()
             }
+        }
+    }
+}
+
+extension ServiceProvider {
+    private func files(_ pboard: NSPasteboard) -> [URL] { (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? [] }
+
+    @MainActor private func say(_ title: String, _ text: String) {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.runModal()
+    }
+
+    /// Services → "Make Smaller Copy (DiskLens)": checked copies next to the originals.
+    @objc func makeSmaller(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let urls = files(pboard)
+        Task { @MainActor in
+            let job = JobCenter.shared.start("Make smaller: \(Tool.describe(urls.map(\.path)))", "arrow.down.right.and.arrow.up.left")
+            var results: [(ok: Bool, output: String?, message: String)] = []
+            for (i, u) in urls.enumerated() {
+                let r = await QuickActions.smaller(u)
+                results.append((r.url != nil, r.url?.path, r.message))
+                JobCenter.shared.update(job, Double(i + 1) / Double(urls.count))
+            }
+            JobCenter.shared.finish(job, results: results)
+            let made = results.compactMap(\.output)
+            if !made.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(made.map { URL(fileURLWithPath: $0) }) }
+            let bad = zip(urls, results).filter { !$0.1.ok }.map { "\($0.0.lastPathComponent): \($0.1.message)" }
+            if !bad.isEmpty { say(made.isEmpty ? "No smaller copies were made" : "Some files were left as they are", bad.prefix(8).joined(separator: "\n")) }
+        }
+    }
+
+    /// Services → "Convert (DiskLens)" opens Convert & Resize with the files; "DiskLens Tools" shows everything that suits them.
+    @objc func convertFiles(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let paths = files(pboard).map(\.path)
+        Task { @MainActor in LauncherPanel.shared.model.files = paths; LauncherPanel.shared.run(.convert) }
+    }
+
+    @objc func showTools(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let paths = files(pboard).map(\.path)
+        Task { @MainActor in LauncherPanel.shared.show(files: paths) }
+    }
+
+    @objc func copyPictureText(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let urls = files(pboard)
+        Task { @MainActor in
+            let text = await Task.detached { urls.compactMap { MediaLibrary.thumbnail($0.path, maxPixels: 6000) }.map(PictureTools.text).filter { !$0.isEmpty }.joined(separator: "\n\n") }.value
+            guard !text.isEmpty else { say("No text was found", "Nothing was copied. The text may be too small or blurred to read."); return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            say("Text copied", String(text.prefix(300)) + (text.count > 300 ? "…" : ""))
         }
     }
 }
@@ -117,6 +170,8 @@ struct SettingsView: View {
     @AppStorage(Prefs.weeklyDigest) private var weeklyDigest = false
     @AppStorage(Prefs.backupReminder) private var backupReminder = false
     @AppStorage(Prefs.quickScanEvery) private var quickScanEvery = Reminders.ScanEvery.off.rawValue
+    @AppStorage(Prefs.launcherKey) private var launcherKey = HotKey.Choice.controlOptionD.rawValue
+    @State private var launcherTaken = false
     @State private var openAtLogin = Prefs.isBundled && SMAppService.mainApp.status == .enabled
     @State private var loginMessage: String?
     @State private var notificationsDenied = false
@@ -131,6 +186,13 @@ struct SettingsView: View {
                     .onChange(of: openAtLogin) { _, on in setOpenAtLogin(on) }
                     .help("Starts DiskLens quietly at login so the menu bar figure and low-space alerts work")
                 if let loginMessage { Text(loginMessage).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section("Launcher") {
+                Picker("Find a tool from anywhere", selection: $launcherKey) { ForEach(HotKey.Choice.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
+                    .onChange(of: launcherKey) { _, v in launcherTaken = !HotKey.shared.set(HotKey.Choice(rawValue: v) ?? .off) }
+                if launcherTaken { Text("Another app already uses this shortcut. Choose a different one.").font(.caption).foregroundStyle(Theme.review) }
+                Text("Press it in any app, type a word like “shrink” or “blur”, and press Return. DiskLens has to be open, in a window or in the menu bar. Inside DiskLens it's ⌘L.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("Notifications") {
                 Toggle("Notify me when free space is low", isOn: $lowSpaceAlerts)
@@ -164,12 +226,12 @@ struct SettingsView: View {
                     Text("Notifications are turned off for DiskLens in System Settings → Notifications.").font(.caption).foregroundStyle(Theme.review)
                 }
             }
-            Section("Finder service") {
+            Section("Finder services") {
                 Picker("“Make Private Copy” removes", selection: $servicesLevel) {
                     Text("Location only").tag(MetadataCleaner.Level.location.rawValue)
                     Text("Location, camera, serial numbers and names").tag(MetadataCleaner.Level.identifying.rawValue)
                 }
-                Text("In Finder, select photos, videos, PDFs or Office files, right-click and choose Services → Make Private Copy (DiskLens). A clean copy is saved next to each; the original is not changed. If it doesn't appear, enable it in System Settings → Keyboard → Keyboard Shortcuts → Services.")
+                Text("In Finder, select photos, videos, PDFs or Office files, right-click and choose Services → Make Private Copy (DiskLens). A clean copy is saved next to each; the original is not changed. Make Smaller Copy, Convert, Copy Text from Picture and DiskLens Tools are in the same menu. If they don't appear, enable them in System Settings → Keyboard → Keyboard Shortcuts → Services.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("Privacy") {
@@ -243,6 +305,16 @@ struct MenuBarContent: View {
                 Button { Task { await model.recorder.stop() } } label: { Label("Stop Recording", systemImage: "stop.fill") }
                     .buttonStyle(SoftButtonStyle(tint: Theme.danger))
             }
+            Toggle(isOn: Binding { model.awake.isOn } set: { $0 ? model.awake.start(minutes: model.awake.minutes) : model.awake.stop() }) {
+                VStack(alignment: .leading, spacing: 0) { Text("Keep Awake"); if model.awake.isOn { Text(model.awake.label).font(.caption).foregroundStyle(.secondary) } }
+            }
+            .toggleStyle(.switch).controlSize(.small)
+            HStack {
+                Button("Find a Tool…") { LauncherPanel.shared.show() }.buttonStyle(.textLink)
+                Spacer()
+                Button("Capture Text") { model.captureText() }.buttonStyle(.textLink)
+            }
+            .font(.callout)
             Divider()
             HStack {
                 Button { show(); Task { await model.quickClean() } } label: { Label("Quick Clean…", systemImage: "bolt.fill") }

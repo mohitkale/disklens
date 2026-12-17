@@ -75,9 +75,11 @@ extension AppModel {
         archiveResult = nil
         archiveProgress = (0, "Starting")
         let items = archiveItems
+        let job = JobCenter.shared.start("Archive \(items.count) item\(items.count == 1 ? "" : "s") to \(target.lastPathComponent)", "externaldrive")
         let result = await Archiver.archive(items, to: target) { p, message in
-            Task { @MainActor [weak self] in self?.archiveProgress = (p, message) }
+            Task { @MainActor [weak self] in self?.archiveProgress = (p, message); JobCenter.shared.update(job, p) }
         }
+        JobCenter.shared.finish(job, ok: !result.verified.isEmpty, "\(result.verified.count) of \(items.count) copied and checked", outputs: result.destination.map { [$0.path] } ?? [])
         archiveResult = result
         archiveProgress = nil
         await loadArchived()

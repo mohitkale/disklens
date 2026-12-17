@@ -132,7 +132,7 @@ private struct EventsPanel: View {
             if !model.mediaItems.isEmpty {
                 HStack(spacing: 10) {
                     Text("Start a new event after a gap of").font(.callout).foregroundStyle(.secondary)
-                    Picker("", selection: $model.eventGapHours) {
+                    Picker("Hours between events", selection: $model.eventGapHours) {
                         ForEach([1.0, 2, 4, 8, 12, 24], id: \.self) { Text("\(Int($0)) hour\($0 == 1 ? "" : "s")").tag($0) }
                     }
                     .labelsHidden().frame(width: 110).handCursor()
@@ -190,21 +190,21 @@ private struct EventDetail: View {
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
                 GridRow {
                     Text("Shape").foregroundStyle(.secondary)
-                    Picker("", selection: $model.videoOptions.shape) {
+                    Picker("Shape", selection: $model.videoOptions.shape) {
                         ForEach(VideoOptions.Shape.allCases) { Text($0.label).tag($0) }
                     }.labelsHidden().frame(maxWidth: 280).handCursor().help("1080p video in this shape")
                 }
                 GridRow {
                     Text("Each photo").foregroundStyle(.secondary)
                     HStack {
-                        Slider(value: $model.videoOptions.photoSeconds, in: 1.5...6, step: 0.5).frame(maxWidth: 200).handCursor()
+                        Slider(value: $model.videoOptions.photoSeconds, in: 1.5...6, step: 0.5).accessibilityLabel("Seconds for each photo").frame(maxWidth: 200).handCursor()
                         Text(String(format: "%.1f s", model.videoOptions.photoSeconds)).monospacedDigit().foregroundStyle(.secondary)
                     }.help("How long each photo stays on screen")
                 }
                 GridRow {
                     Text("Clips").foregroundStyle(.secondary)
                     HStack {
-                        Slider(value: $model.videoOptions.maxClipSeconds, in: 3...30, step: 1).frame(maxWidth: 200).handCursor()
+                        Slider(value: $model.videoOptions.maxClipSeconds, in: 3...30, step: 1).accessibilityLabel("Longest clip in seconds").frame(maxWidth: 200).handCursor()
                         Text("up to \(Int(model.videoOptions.maxClipSeconds)) s each").monospacedDigit().foregroundStyle(.secondary)
                         Toggle("Keep their sound", isOn: $model.videoOptions.keepClipAudio).toggleStyle(.checkbox).handCursor()
                     }.help("Longer clips are trimmed. Music is turned down while a clip plays its own sound.")
@@ -214,7 +214,7 @@ private struct EventDetail: View {
                     HStack {
                         if let label = model.musicLabel {
                             Label(label, systemImage: "music.note").lineLimit(1)
-                            Button { model.clearMusic() } label: { Image(systemName: "xmark.circle.fill") }
+                            Button { model.clearMusic() } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Remove the music") }
                                 .buttonStyle(IconButtonStyle()).help("No music")
                         }
                         Menu(model.musicLabel == nil ? "Add Music" : "Change") {
@@ -229,7 +229,7 @@ private struct EventDetail: View {
                         .menuStyle(.borderlessButton).fixedSize().handCursor()
                         .help("A built-in soft music bed, or an audio file you own. It loops and fades to fit the video.")
                         if model.videoOptions.musicPath != nil || model.musicMood != nil {
-                            Slider(value: $model.videoOptions.musicVolume, in: 0.1...1).frame(maxWidth: 120).handCursor()
+                            Slider(value: $model.videoOptions.musicVolume, in: 0.1...1).accessibilityLabel("Music volume").frame(maxWidth: 120).handCursor()
                                 .help("Music volume")
                         }
                     }
@@ -392,14 +392,14 @@ private struct TrimEditor: View {
                     Text("Start").foregroundStyle(.secondary)
                     Slider(value: Binding(get: { current.start }, set: { v in
                         model.videoOptions.trims[item.id] = ClipTrim(start: v, length: min(current.length, duration - v))
-                    }), in: 0...max(0, duration - 0.5)).frame(width: 220)
+                    }), in: 0...max(0, duration - 0.5)).accessibilityLabel("Start").frame(width: 220)
                     Text(time(current.start)).monospacedDigit().frame(width: 44, alignment: .trailing)
                 }
                 GridRow {
                     Text("Length").foregroundStyle(.secondary)
                     Slider(value: Binding(get: { current.length }, set: { v in
                         model.videoOptions.trims[item.id] = ClipTrim(start: current.start, length: v)
-                    }), in: 0.5...max(0.5, duration - current.start)).frame(width: 220)
+                    }), in: 0.5...max(0.5, duration - current.start)).accessibilityLabel("Length").frame(width: 220)
                     Text(time(current.length)).monospacedDigit().frame(width: 44, alignment: .trailing)
                 }
             }
@@ -436,7 +436,7 @@ private struct EnhancePanel: View {
                     .help("Crisper detail without halos")
                 HStack {
                     Text("Strength").foregroundStyle(.secondary)
-                    Slider(value: $model.enhanceOptions.strength, in: 0.2...1).handCursor()
+                    Slider(value: $model.enhanceOptions.strength, in: 0.2...1).accessibilityLabel("Strength").handCursor()
                     Text("\(Int(model.enhanceOptions.strength * 100))%").monospacedDigit().foregroundStyle(.secondary).frame(width: 40)
                 }
                 .help("Blend the result with the original")
@@ -556,7 +556,7 @@ private struct CutOutPanel: View {
                 SectionHeader(title: "Remove background", subtitle: "Cuts out the people, pets or objects in a photo using Apple's on-device subject detection. Saves copies.", symbol: "person.crop.rectangle")
                 Divider()
                 Text("Background").font(.callout).foregroundStyle(.secondary)
-                Picker("", selection: $model.cutoutBackground) {
+                Picker("Background", selection: $model.cutoutBackground) {
                     ForEach(CutoutBackground.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().handCursor()
@@ -666,7 +666,7 @@ private struct CollagePanel: View {
                     ForEach(model.collageItems) { item in
                         MediaThumb(item: item, size: 72)
                             .overlay(alignment: .topTrailing) {
-                                Button { Task { await model.removeFromCollage(item) } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.6)) }
+                                Button { Task { await model.removeFromCollage(item) } } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Remove \(item.name)").foregroundStyle(.white, .black.opacity(0.6)) }
                                     .buttonStyle(IconButtonStyle()).help("Remove from the collage")
                             }
                     }
@@ -683,29 +683,29 @@ private struct CollagePanel: View {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                     GridRow {
                         Text("Layout").foregroundStyle(.secondary)
-                        Picker("", selection: $model.collageOptions.layout) {
+                        Picker("Layout", selection: $model.collageOptions.layout) {
                             ForEach(CollageOptions.Layout.allCases) { Text($0.label).tag($0) }
                         }.pickerStyle(.segmented).labelsHidden().handCursor()
                             .help("Grid crops photos into equal cells; Album rows keeps every photo's shape")
                     }
                     GridRow {
                         Text("Shape").foregroundStyle(.secondary)
-                        Picker("", selection: $model.collageOptions.aspect) {
+                        Picker("Shape", selection: $model.collageOptions.aspect) {
                             ForEach(CollageOptions.Aspect.allCases) { Text($0.label).tag($0) }
                         }.pickerStyle(.segmented).labelsHidden().handCursor()
                             .help("1:1 posts, 4:5 Instagram, 9:16 stories, 16:9 screens")
                     }
                     GridRow {
                         Text("Spacing").foregroundStyle(.secondary)
-                        Slider(value: $model.collageOptions.spacing, in: 0...0.04).handCursor().help("Gap between photos")
+                        Slider(value: $model.collageOptions.spacing, in: 0...0.04).accessibilityLabel("Spacing").handCursor().help("Gap between photos")
                     }
                     GridRow {
                         Text("Corners").foregroundStyle(.secondary)
-                        Slider(value: $model.collageOptions.cornerRadius, in: 0...0.04).handCursor().help("Rounded corners")
+                        Slider(value: $model.collageOptions.cornerRadius, in: 0...0.04).accessibilityLabel("Corners").handCursor().help("Rounded corners")
                     }
                     GridRow {
                         Text("Background").foregroundStyle(.secondary)
-                        ColorPicker("", selection: Binding(get: { Color(cgColor: model.collageOptions.background) },
+                        ColorPicker("Background", selection: Binding(get: { Color(cgColor: model.collageOptions.background) },
                                                            set: { model.collageOptions.background = NSColor($0).cgColor }), supportsOpacity: false)
                             .labelsHidden().handCursor().help("Colour behind and between photos")
                     }
@@ -792,7 +792,7 @@ private struct ConvertPanel: View {
                         }
                         Spacer()
                         if let out = result?.output { PathActions(path: out) }
-                        Button { model.convertFiles.removeAll { $0 == path } } label: { Image(systemName: "xmark") }
+                        Button { model.convertFiles.removeAll { $0 == path } } label: { Image(systemName: "xmark").accessibilityLabel("Remove \((path as NSString).lastPathComponent) from the list") }
                             .buttonStyle(IconButtonStyle()).help("Remove from the list")
                     }
                     .help(path)
@@ -817,14 +817,14 @@ private struct ConvertPanel: View {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                         GridRow {
                             Text("Format").foregroundStyle(.secondary)
-                            Picker("", selection: $model.imageOptions.format) {
+                            Picker("Format", selection: $model.imageOptions.format) {
                                 ForEach(ImageConvertOptions.Format.allCases) { Text($0.label).tag($0) }
                             }.pickerStyle(.segmented).labelsHidden().handCursor()
                                 .help("JPEG works everywhere; HEIC is about half the size; PNG and TIFF are lossless")
                         }
                         GridRow {
                             Text("Size").foregroundStyle(.secondary)
-                            Picker("", selection: $model.imageOptions.resize) {
+                            Picker("Size", selection: $model.imageOptions.resize) {
                                 Text("Original").tag(ImageConvertOptions.Resize.original)
                                 ForEach(Self.sides, id: \.self) { Text("Longest side \($0) px").tag(ImageConvertOptions.Resize.longestSide($0)) }
                                 ForEach(Self.percents, id: \.self) { Text("\($0)%").tag(ImageConvertOptions.Resize.percent($0)) }
@@ -832,14 +832,14 @@ private struct ConvertPanel: View {
                         }
                         GridRow {
                             Text("Crop").foregroundStyle(.secondary)
-                            Picker("", selection: Binding(get: { Self.crops.firstIndex { $0.1 == model.imageOptions.cropRatio } ?? 0 },
+                            Picker("Crop", selection: Binding(get: { Self.crops.firstIndex { $0.1 == model.imageOptions.cropRatio } ?? 0 },
                                                           set: { model.imageOptions.cropRatio = Self.crops[$0].1 })) {
                                 ForEach(Self.crops.indices, id: \.self) { Text(Self.crops[$0].0).tag($0) }
                             }.pickerStyle(.segmented).labelsHidden().handCursor().help("Crop from the centre to this shape")
                         }
                         GridRow {
                             Text("Max file size").foregroundStyle(.secondary)
-                            Picker("", selection: $model.imageOptions.maxBytes) {
+                            Picker("Max file size", selection: $model.imageOptions.maxBytes) {
                                 Text("No limit").tag(Int64?.none)
                                 ForEach(Self.sizes, id: \.self) { Text("Under \(ByteFormat.string($0))").tag(Int64?.some($0)) }
                             }.labelsHidden().handCursor()
@@ -850,7 +850,7 @@ private struct ConvertPanel: View {
                 }
                 if hasVideos || model.convertFiles.isEmpty {
                     Text("Videos").font(.headline)
-                    Picker("", selection: $model.videoPreset) {
+                    Picker("Videos", selection: $model.videoPreset) {
                         ForEach(MediaConverter.VideoPreset.allCases) { Text($0.label).tag($0) }
                     }.labelsHidden().disabled(model.makeGIF).handCursor().help("Resolution and codec for converted videos")
                     Picker("Size limit", selection: $model.videoTargetBytes) {

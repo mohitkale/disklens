@@ -1,5 +1,6 @@
 import AppKit
 import DiskLensCore
+import SwiftUI
 
 /// Debug aid: with DISKLENS_SNAPSHOT_DIR set, renders each section of the app's own
 /// window to a PNG after the first scan (no Screen Recording permission needed).
@@ -93,6 +94,32 @@ enum UISnapshots {
             }
             try? await Task.sleep(for: .seconds(1))
             shot("health-archive")
+            // The launcher, with a word and then with files; the jobs list; and the page enlarged.
+            let launcher = LauncherPanel.shared
+            launcher.show()
+            launcher.model.query = "pdf"
+            try? await Task.sleep(for: .seconds(1))
+            if let p = launcher.panel { shot("launcher", p) }
+            launcher.show(files: [NSHomeDirectory() + "/Desktop/Passport.jpg"])
+            try? await Task.sleep(for: .seconds(1))
+            if let p = launcher.panel { shot("launcher-files", p) }
+            launcher.hide()
+            JobCenter.shared.fillDemo()
+            let jobs = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 400, height: 260), styleMask: [.titled], backing: .buffered, defer: false)
+            jobs.isReleasedWhenClosed = false
+            jobs.contentView = NSHostingView(rootView: JobsList())
+            jobs.orderFront(nil)
+            try? await Task.sleep(for: .seconds(1))
+            shot("jobs", jobs)
+            jobs.close()
+            let zoom = UserDefaults.standard.double(forKey: Zoom.key)
+            for (name, s) in [("zoom-pdf", AppSection.pdf), ("zoom-health", .health)] {
+                UserDefaults.standard.set(1.3, forKey: Zoom.key)
+                model.section = s
+                try? await Task.sleep(for: .seconds(2))
+                shot(name)
+            }
+            UserDefaults.standard.set(zoom, forKey: Zoom.key)
             if let entry = model.log.first(where: { $0.moves != nil }) {
                 model.section = .history
                 model.startUndo(entry)

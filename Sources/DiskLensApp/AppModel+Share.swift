@@ -75,7 +75,9 @@ extension AppModel {
 
     func makeSafeCopy(_ r: ShareReport) async {
         guard !DemoData.isEnabled, share.fixing.insert(r.path).inserted else { return }
+        let job = JobCenter.shared.start("Safe copy of \(r.name)", "checkmark.shield")
         let out = await Task.detached { await BeforeYouShare.makeSafeCopy(r) }.value
+        JobCenter.shared.finish(job, results: [(out.path != nil, out.path, out.message)])
         share.fixed[r.path] = out
         share.fixing.remove(r.path)
         if out.path != nil { addLog(LogEntry(title: "Made a copy of \(r.name) that's safer to share", bytes: 0, outcome: .freed, detail: out.message + " The original is unchanged.")) }
@@ -122,6 +124,7 @@ extension AppModel {
         let marks = s.marks, crop = s.crop, backdrop = s.backdrop
         s.saved = await Task.detached { PictureTools.save(path, marks: marks, crop: crop, backdrop: backdrop) }.value
         s.isSaving = false
+        if let r = s.saved { JobCenter.shared.finish(JobCenter.shared.start("Save \((path as NSString).lastPathComponent)", "rectangle.dashed"), results: [(r.path != nil, r.path, r.message)]) }
     }
 
     // MARK: Capture text

@@ -11,6 +11,7 @@ struct HealthView: View {
             VStack(alignment: .leading, spacing: 20) {
                 CheckupCard()
                 LoadCard()
+                AwakeCard()
                 DriveHealthCard()
                 HealthHistoryCard()
                 SystemDataCard()
@@ -186,7 +187,7 @@ private struct ArchiveCard: View {
                                 Chip(text: "Copied and checked", symbol: "checkmark", tint: Theme.safe)
                             }
                             Text(model.archiveSizes[path].map(ByteFormat.string) ?? "…").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            Button { model.archiveItems.removeAll { $0 == path } } label: { Image(systemName: "xmark") }.buttonStyle(IconButtonStyle())
+                            Button { model.archiveItems.removeAll { $0 == path } } label: { Image(systemName: "xmark").accessibilityLabel("Remove \((path as NSString).lastPathComponent) from the list") }.buttonStyle(IconButtonStyle())
                         }
                     }
                     HStack {
@@ -347,7 +348,7 @@ private struct WatchedFoldersCard: View {
                         }
                     }
                     .frame(width: 150).handCursor()
-                    Button { model.removeWatched(folder) } label: { Image(systemName: "xmark") }
+                    Button { model.removeWatched(folder) } label: { Image(systemName: "xmark").accessibilityLabel("Stop watching \((folder.path as NSString).lastPathComponent)") }
                         .buttonStyle(IconButtonStyle()).help("Stop watching")
                 }
             }
