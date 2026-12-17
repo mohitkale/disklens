@@ -7,6 +7,8 @@ public struct ExecutionResult: Sendable {
     public let trashed: [String]
     public let failures: [String]
     public let output: String
+    /// Where each item went, for Undo.
+    public var moves: [MovedItem] = []
 }
 
 /// Runs a finding's cleanup, re-checking everything just before acting.
@@ -69,23 +71,22 @@ public enum Executor {
         return problems
     }
 
-    public static func perform(_ finding: Finding, selected: [FindingItem]) async -> ExecutionResult {
+    public static func perform(_ finding: Finding, selected: [FindingItem], using mover: TrashMover.Mover = TrashMover.system) async -> ExecutionResult {
         switch finding.action {
         case .trash:
-            var trashed: [String] = []
+            var moves: [MovedItem] = []
             var failures: [String] = []
             var bytes: Int64 = 0
             for item in selected where DiskMeasure.exists(item.path) {
                 do {
-                    try FileManager.default.trashItem(at: URL(fileURLWithPath: item.path), resultingItemURL: nil)
-                    trashed.append(item.path)
+                    moves.append(try TrashMover.move(item.path, bytes: item.bytes, using: mover))
                     bytes += item.bytes
                 } catch {
                     failures.append("\(item.name): \(error.localizedDescription)")
                 }
             }
-            return ExecutionResult(outcome: trashed.isEmpty ? .failed : .trashed, bytes: bytes,
-                                   trashed: trashed, failures: failures, output: "")
+            return ExecutionResult(outcome: moves.isEmpty ? .failed : .trashed, bytes: bytes,
+                                   trashed: moves.map(\.from), failures: failures, output: "", moves: moves)
 
         case let .command(tool, args):
             let before = DiskMeasure.freeBytes()

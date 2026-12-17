@@ -92,6 +92,9 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { model.plan != nil }, set: { if !$0 { model.dismissPlan() } })) {
             CleanupSheet().environment(model).interactiveDismissDisabled(model.plan?.phase == .running)
         }
+        .sheet(isPresented: Binding(get: { model.undoJob != nil }, set: { if !$0 { model.undoJob = nil } })) {
+            UndoSheet().environment(model).interactiveDismissDisabled(model.undoJob?.phase == .running)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshAccess()
         }

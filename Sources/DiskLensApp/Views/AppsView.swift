@@ -163,7 +163,13 @@ private struct AppRow: View {
                                  help: "Installed by the App Store or an administrator. Remove it from Launchpad; DiskLens can still clear its data.")
                         }
                     }
-                    Text(usedText(app.lastUsed)).font(.caption).foregroundStyle(lastUsedOld(app.lastUsed) ? Theme.review : .secondary)
+                    HStack(spacing: 8) {
+                        Text(usedText(app.lastUsed)).foregroundStyle(lastUsedOld(app.lastUsed) ? Theme.review : .secondary)
+                        if let t = model.trust[app.path] {
+                            Label(t.short, systemImage: trustSymbol(t)).foregroundStyle(trustColor(t)).lineLimit(1).help(t.summary(app: app.name))
+                        }
+                    }
+                    .font(.caption)
                 }
                 Spacer()
                 sizeColumn("App", footprint.appBytes)
@@ -173,8 +179,8 @@ private struct AppRow: View {
                 Button {
                     if expanded { model.expandedApps.remove(footprint.id) } else { model.expandedApps.insert(footprint.id) }
                 } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down") }
-                    .buttonStyle(IconButtonStyle()).disabled(footprint.leftovers.isEmpty)
-                    .help(expanded ? "Hide its data" : "Show what it keeps in your Library")
+                    .buttonStyle(IconButtonStyle())
+                    .help(expanded ? "Hide the details" : "Show who made it and what it keeps in your Library")
                 Button { model.reviewUninstall(footprint) } label: { Text(app.isManaged ? "Remove Data…" : "Uninstall…") }
                     .buttonStyle(SoftButtonStyle(tint: Theme.danger))
                     .disabled(DemoData.isEnabled || (app.isManaged && footprint.leftovers.isEmpty))
@@ -182,6 +188,7 @@ private struct AppRow: View {
                                         : "Review the app and its data before anything moves to the Trash")
             }
             if expanded {
+                if let t = model.trust[app.path] { trustDetails(t, app: app).padding(.leading, 48) }
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(footprint.leftovers) { item in
                         HStack(spacing: 8) {
@@ -199,6 +206,35 @@ private struct AppRow: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func trustSymbol(_ t: TrustReport) -> String {
+        switch t.level { case .good: "checkmark.seal"; case .unsure: "questionmark.circle"; case .warning: "exclamationmark.triangle.fill" }
+    }
+
+    private func trustColor(_ t: TrustReport) -> Color {
+        switch t.level { case .good: Theme.safe; case .unsure: .secondary; case .warning: Theme.review }
+    }
+
+    private func trustDetails(_ t: TrustReport, app: InstalledApp) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: trustSymbol(t)).foregroundStyle(trustColor(t)).frame(width: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t.summary(app: app.name)).font(.callout.weight(.medium))
+                Text(t.advice).font(.callout).foregroundStyle(.secondary)
+                Text(t.basis).font(.caption).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if model.trustChecking.contains(app.path) {
+                ScanProgress(message: "Comparing files")
+            } else if !t.checkedEveryFile, t.seal != .unknown {
+                Button("Check Every File") { Task { await model.checkEveryFile(app.path) } }
+                    .buttonStyle(SoftButtonStyle()).help("Compares every file in the app with its signature. Read-only; large apps can take a minute.")
+            }
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func sizeColumn(_ label: String, _ bytes: Int64, bold: Bool = false) -> some View {
@@ -275,6 +311,11 @@ private struct StartupList: View {
                     .buttonStyle(SoftButtonStyle(tint: Theme.brandStart))
                     .help("System Settings → General → Login Items, where macOS lets you switch background items off")
             }
+            let gone = model.orphanedStartup.count
+            if gone > 0 {
+                Label("\(gone) startup item\(gone == 1 ? "" : "s") \(gone == 1 ? "has" : "have") lost \(gone == 1 ? "its" : "their") app. \(gone == 1 ? "It does" : "They do") nothing useful now and can go.",
+                      systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.review)
+            }
             ForEach([StartupItem.Kind.userAgent, .systemAgent, .daemon], id: \.self) { kind in
                 let items = model.startupItems.filter { $0.kind == kind }
                 if !items.isEmpty {
@@ -295,6 +336,10 @@ private struct StartupList: View {
         }
     }
 
+    private func isGone(_ item: StartupItem) -> Bool {
+        if case .gone = model.startupOwners[item.id] { true } else { false }
+    }
+
     private func row(_ item: StartupItem) -> some View {
         HStack(spacing: 10) {
             IconTile(symbol: item.owner == nil ? "gearshape" : "app", color: item.owner == nil ? .secondary : Theme.brandStart, size: 30)
@@ -302,13 +347,17 @@ private struct StartupList: View {
                 Text(item.owner ?? item.label).font(.headline).lineLimit(1)
                 Text(item.program ?? item.label).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .help(item.program ?? item.label)
+                if let o = model.startupOwners[item.id] {
+                    Text(o.sentence(item.owner ?? item.label) + (isGone(item) && item.kind != .userAgent ? " It was added for every user, so removing it needs an administrator: check its maker's uninstaller." : ""))
+                        .font(.caption).foregroundStyle(isGone(item) ? Theme.review : .secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             if item.runsAtLoad { Chip(text: "At login", symbol: "power", tint: .secondary, help: "Starts when you log in") }
             if item.keepAlive { Chip(text: "Always running", symbol: "arrow.clockwise", tint: Theme.review, help: "macOS restarts it if it quits") }
-            if let program = item.program, !program.contains(".app/"), !FileManager.default.fileExists(atPath: program) {
-                Chip(text: "Program missing", symbol: "exclamationmark.triangle", tint: Theme.review,
-                     help: "The program it starts isn't on this Mac any more, so it does nothing. Safe to remove.")
+            if isGone(item) {
+                Chip(text: "App gone", symbol: "exclamationmark.triangle", tint: Theme.review,
+                     help: "What it starts isn't on this Mac any more, so it does nothing.")
             }
             if model.canRemove(item) {
                 Button("Remove…") { model.reviewRemoveStartup(item) }

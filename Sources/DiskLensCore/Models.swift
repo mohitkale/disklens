@@ -208,6 +208,51 @@ public struct Snapshot: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+/// Enough about a file to recognise it later: the same item, and unchanged.
+public struct FileStamp: Codable, Hashable, Sendable {
+    public let id: UInt64
+    public let size: Int64
+    public let modified: Date
+
+    public init(id: UInt64, size: Int64, modified: Date) {
+        self.id = id
+        self.size = size
+        self.modified = modified
+    }
+
+    /// Dates are saved to the second, so compare them that way.
+    public func matches(_ other: FileStamp) -> Bool {
+        id == other.id && size == other.size && abs(modified.timeIntervalSince(other.modified)) < 1.5
+    }
+}
+
+/// One item DiskLens moved to the Trash: where it was, and where it went.
+public struct MovedItem: Codable, Hashable, Identifiable, Sendable {
+    public let id: UUID
+    public let from: String
+    public let to: String?
+    public let bytes: Int64
+    /// The item as it was in the Trash, so a different one with the same name is never restored.
+    public let stamp: FileStamp?
+    /// The cleaned copy DiskLens left in its place, if any.
+    public var replacement: FileStamp?
+    /// When it was put back.
+    public var restored: Date?
+
+    public init(id: UUID = UUID(), from: String, to: String?, bytes: Int64, stamp: FileStamp? = nil,
+                replacement: FileStamp? = nil, restored: Date? = nil) {
+        self.id = id
+        self.from = from
+        self.to = to
+        self.bytes = bytes
+        self.stamp = stamp
+        self.replacement = replacement
+        self.restored = restored
+    }
+
+    public var name: String { (from as NSString).lastPathComponent }
+}
+
 public struct LogEntry: Identifiable, Codable, Hashable, Sendable {
     public enum Outcome: String, Codable, Sendable { case freed, trashed, failed }
 
@@ -217,8 +262,11 @@ public struct LogEntry: Identifiable, Codable, Hashable, Sendable {
     public let bytes: Int64
     public let outcome: Outcome
     public let detail: String
+    /// What moved to the Trash, for Undo (nil in logs from before 1.7, and when nothing moved).
+    public var moves: [MovedItem]?
 
-    public init(date: Date = .now, title: String, bytes: Int64, outcome: Outcome, detail: String) {
+    public init(date: Date = .now, title: String, bytes: Int64, outcome: Outcome, detail: String, moves: [MovedItem]? = nil) {
+        self.moves = moves?.isEmpty == true ? nil : moves
         self.id = UUID()
         self.date = date
         self.title = title

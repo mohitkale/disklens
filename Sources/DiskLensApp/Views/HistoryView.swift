@@ -188,9 +188,18 @@ struct HistoryView: View {
         }
     }
 
+    private func status(_ entry: LogEntry) -> String {
+        if let moves = entry.moves {
+            let back = moves.filter { $0.restored != nil }.count
+            if back == moves.count { return "put back" }
+            if back > 0 { return "\(back) of \(moves.count) put back" }
+        }
+        return entry.outcome == .trashed ? "moved to Trash" : entry.outcome == .freed ? "freed" : "failed"
+    }
+
     private var logList: some View {
         Card {
-            SectionHeader(title: "Cleanup log", subtitle: model.log.isEmpty ? "Nothing cleaned with DiskLens yet." : "Everything DiskLens has cleaned, newest first.", symbol: "list.bullet.rectangle")
+            SectionHeader(title: "Cleanup log", subtitle: model.log.isEmpty ? "Nothing cleaned with DiskLens yet." : "Everything DiskLens has cleaned, newest first. Undo puts files back where they were, until you empty the Trash.", symbol: "list.bullet.rectangle")
             ForEach(model.log) { entry in
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: entry.outcome == .failed ? "xmark.octagon.fill" : entry.outcome == .trashed ? "trash.fill" : "checkmark.circle.fill")
@@ -198,11 +207,20 @@ struct HistoryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.title)
                         Text(entry.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        if let why = Undo.explanation(for: entry) {
+                            Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(ByteFormat.string(entry.bytes)).monospacedDigit()
-                        Text(entry.outcome == .trashed ? "in Trash" : entry.outcome == .freed ? "freed" : "failed").font(.caption).foregroundStyle(.secondary)
+                        Text(status(entry)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let moves = entry.moves {
+                        let left = moves.filter { $0.restored == nil }.count
+                        Button(left == 0 ? "Put Back" : "Undo…") { model.startUndo(entry) }
+                            .buttonStyle(SoftButtonStyle()).disabled(left == 0)
+                            .help(left == 0 ? "Everything here is already back where it was" : "See what can go back where it was. Nothing moves until you confirm.")
                     }
                     Text(entry.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
                         .frame(width: 130, alignment: .trailing)

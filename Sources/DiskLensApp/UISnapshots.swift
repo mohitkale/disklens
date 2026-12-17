@@ -80,6 +80,20 @@ enum UISnapshots {
             model.section = .health
             try? await Task.sleep(for: .seconds(2))
             shot("health")
+            if let scroll = largestScrollView(in: window.contentView), let doc = scroll.documentView {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: doc.isFlipped ? max(0, doc.frame.height - scroll.contentView.bounds.height) : 0))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            shot("health-archive")
+            if let entry = model.log.first(where: { $0.moves != nil }) {
+                model.section = .history
+                model.startUndo(entry)
+                try? await Task.sleep(for: .seconds(1.5))
+                if let sheet = window.attachedSheet { shot("undo-sheet", sheet) }
+                model.undoJob = nil
+                try? await Task.sleep(for: .seconds(1))
+            }
             model.section = .record
             model.recorder.mode = .screenAndCamera
             try? await Task.sleep(for: .seconds(2))
@@ -121,7 +135,8 @@ enum UISnapshots {
         model.dismissPlan()
         model.section = .overview
         FileHandle.standardError.write(Data("snapshots written to \(directory)\n".utf8))
-        if DemoData.isEnabled { NSApp.terminate(nil) }
+        // Not terminate(): that is refused while a sheet is still closing.
+        if DemoData.isEnabled { exit(0) }
     }
 
     /// The page's main scroll view (the biggest one), for scrolling a snapshot to the bottom.

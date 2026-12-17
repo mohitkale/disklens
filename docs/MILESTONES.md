@@ -40,12 +40,12 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *Change your mind, and know who made your apps.*
 
-- [ ] **M** **Undo from History:** put files back where they were; explain when that isn't possible (Trash emptied, or something else now has that name)
-- [ ] **M** Record where each trashed item came from and went, for every feature
-- [ ] **M** **Archive restore:** bring files back from an archive drive, checked with SHA-256, never overwriting
-- [ ] **L** **Trust Check** in Apps: who signed it, whether Apple checked it, where it was downloaded from
-- [ ] **S** Prove the Trust Check works offline. If Apple's check can't be read locally, say "couldn't check"
-- [ ] **M** Startup items: match each one to its app and flag those whose app is gone
+- [x] **M** **Undo from History:** put files back where they were; explain when that isn't possible (Trash emptied, or something else now has that name)
+- [x] **M** Record where each trashed item came from and went, for every feature
+- [x] **M** **Archive restore:** bring files back from an archive drive, checked with SHA-256, never overwriting
+- [x] **L** **Trust Check** in Apps: who signed it, whether Apple checked it, where it was downloaded from
+- [x] **S** Prove the Trust Check works offline. If Apple's check can't be read locally, say "couldn't check"
+- [x] **M** Startup items: match each one to its app and flag those whose app is gone
 
 > "**Zoom** is signed by Zoom Communications and checked by Apple. You downloaded it from zoom.us in March."
 > "**Helper X** still starts with your Mac, but its app is gone. It does nothing useful now."

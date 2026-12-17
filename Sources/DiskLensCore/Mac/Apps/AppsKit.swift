@@ -132,8 +132,14 @@ public struct StartupItem: Identifiable, Hashable, Sendable {
     /// The app it belongs to, if its program is inside an app bundle.
     public let owner: String?
     public let modified: Date?
+    public let arguments: [String]
+    /// Apps it says it belongs to (bundle IDs).
+    public let associatedIDs: [String]
 
-    public init(path: String, label: String, program: String?, kind: Kind, runsAtLoad: Bool, keepAlive: Bool, owner: String?, modified: Date?) {
+    public init(path: String, label: String, program: String?, kind: Kind, runsAtLoad: Bool, keepAlive: Bool, owner: String?, modified: Date?,
+                arguments: [String] = [], associatedIDs: [String] = []) {
+        self.arguments = arguments
+        self.associatedIDs = associatedIDs
         self.path = path
         self.label = label
         self.program = program
@@ -179,7 +185,9 @@ public enum StartupInspector {
                 }
                 let keepAlive = (dict["KeepAlive"] as? Bool) ?? (dict["KeepAlive"] is [String: Any])
                 return StartupItem(path: path, label: label, program: program, kind: kind, runsAtLoad: dict["RunAtLoad"] as? Bool ?? false,
-                                   keepAlive: keepAlive, owner: owner, modified: RuleKit.modified(path))
+                                   keepAlive: keepAlive, owner: owner, modified: RuleKit.modified(path),
+                                   arguments: dict["ProgramArguments"] as? [String] ?? [],
+                                   associatedIDs: (dict["AssociatedBundleIdentifiers"] as? [String]) ?? (dict["AssociatedBundleIdentifiers"] as? String).map { [$0] } ?? [])
             }
         }.sorted { ($0.owner ?? $0.label).lowercased() < ($1.owner ?? $1.label).lowercased() }
     }

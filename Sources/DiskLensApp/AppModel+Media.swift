@@ -186,9 +186,12 @@ extension AppModel {
         videoJob?.phase = .freeing
         var removed = 0
         var removedIDs = Set<String>()
+        var moves: [MovedItem] = []
         let photoIDs = items.compactMap { if case let .photos(id) = $0.origin { id } else { nil } }
         for path in items.compactMap(\.filePath) where Executor.isSafeToTrash(path, home: NSHomeDirectory()) {
-            if (try? FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)) != nil {
+            let bytes = items.first { $0.filePath == path }?.bytes ?? 0
+            if let move = try? TrashMover.move(path, bytes: bytes) {
+                moves.append(move)
                 removed += 1
                 removedIDs.insert(path)
             }
@@ -204,7 +207,7 @@ extension AppModel {
         }
         mediaItems.removeAll { removedIDs.contains($0.id) }
         addLog(LogEntry(title: "Freed space after making a video of “\(event.title)”", bytes: event.bytes,
-                        outcome: .trashed, detail: "\(removed) original(s) moved to the Trash / Recently Deleted"))
+                        outcome: .trashed, detail: "\(removed) original(s) moved to the Trash / Recently Deleted", moves: moves))
         videoJob?.phase = .freed(removed)
     }
 

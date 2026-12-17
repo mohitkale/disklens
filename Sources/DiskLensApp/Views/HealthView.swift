@@ -12,6 +12,7 @@ struct HealthView: View {
                 DriveHealthCard()
                 SystemDataCard()
                 ArchiveCard()
+                RestoreCard()
                 WatchedFoldersCard()
             }
             .padding(28)
@@ -203,7 +204,7 @@ private struct ArchiveCard: View {
                         Label("Connect a USB or Thunderbolt drive", systemImage: "cable.connector").foregroundStyle(.secondary)
                     }
                     ForEach(model.externalVolumes) { v in
-                        Button { model.archiveVolume = v; model.archiveCustomFolder = nil } label: {
+                        Button { model.archiveVolume = v; model.archiveCustomFolder = nil; Task { await model.loadArchived() } } label: {
                             HStack {
                                 Image(systemName: model.archiveVolume == v && model.archiveCustomFolder == nil ? "largecircle.fill.circle" : "circle")
                                 Image(systemName: "externaldrive.fill").foregroundStyle(.secondary)
@@ -247,6 +248,62 @@ private struct ArchiveCard: View {
                 .frame(width: 330, alignment: .leading)
             }
         }
+    }
+}
+
+// MARK: - Bring archived files back
+
+private struct RestoreCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let items = model.archivedItems {
+            let selected = items.filter { model.archivedSelection.contains($0.id) }
+            let unknown = selected.contains { Archiver.homePlace(for: $0) == nil }
+            Card {
+                SectionHeader(title: "In your archive",
+                              subtitle: "Copy files back to this Mac. Every file is checked, nothing is overwritten, and the drive keeps its copy.",
+                              symbol: "arrow.uturn.backward.circle")
+                ForEach(items) { item in
+                    HStack(spacing: 10) {
+                        Toggle("", isOn: Binding(get: { model.archivedSelection.contains(item.id) }, set: { on in
+                            if on { model.archivedSelection.insert(item.id) } else { model.archivedSelection.remove(item.id) }
+                        }))
+                        .labelsHidden().toggleStyle(.checkbox).handCursor()
+                        .accessibilityLabel("Bring back \(item.name)")
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                            Text(place(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        }
+                        Spacer()
+                        if let date = item.archived { Text("archived \(date.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(.secondary) }
+                        Text(ByteFormat.string(item.bytes)).font(.callout).monospacedDigit().frame(width: 80, alignment: .trailing)
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button { Task { await model.restoreArchived() } } label: { Label("Bring Back", systemImage: "arrow.uturn.backward") }
+                        .buttonStyle(GradientButtonStyle())
+                        .disabled(selected.isEmpty || unknown || model.restoreProgress != nil)
+                        .help("Copies the ticked items to where they were, then checks every file")
+                    Button("Bring Back To…") { Task { await model.chooseRestoreFolder() } }
+                        .buttonStyle(SoftButtonStyle()).disabled(selected.isEmpty || model.restoreProgress != nil)
+                    if let p = model.restoreProgress {
+                        ScanProgress(message: "Copying and checking (\(p.done) of \(p.total))")
+                    } else if unknown {
+                        Text("DiskLens doesn't know where some of these came from, so choose a folder.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(model.restoreOutcomes) { r in
+                    Label("\(r.item.name): \(r.message)", systemImage: r.kind == .failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.caption).foregroundStyle(r.kind == .failed ? Theme.review : Theme.safe).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func place(_ item: ArchivedItem) -> String {
+        guard let home = Archiver.homePlace(for: item) else { return "Archived before DiskLens kept track of places" }
+        return "From \((home as NSString).deletingLastPathComponent.replacingOccurrences(of: NSHomeDirectory(), with: "~"))"
     }
 }
 

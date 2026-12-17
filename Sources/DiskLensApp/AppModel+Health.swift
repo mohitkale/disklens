@@ -17,6 +17,7 @@ extension AppModel {
         externalVolumes = Archiver.externalVolumes()
         if let chosen = archiveVolume, !externalVolumes.contains(chosen) { archiveVolume = nil }
         if archiveVolume == nil { archiveVolume = externalVolumes.first }
+        await loadArchived()
     }
 
     /// Opens Clean Up on the findings that reduce one part of System Data.
@@ -64,6 +65,7 @@ extension AppModel {
         panel.message = "Choose a folder on another drive. DiskLens copies into a “DiskLens Archive” folder there."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         archiveCustomFolder = url
+        Task { await loadArchived() }
     }
 
     var archiveTarget: URL? { archiveCustomFolder ?? archiveVolume.map { URL(fileURLWithPath: $0.path) } }
@@ -78,6 +80,7 @@ extension AppModel {
         }
         archiveResult = result
         archiveProgress = nil
+        await loadArchived()
         if !result.verified.isEmpty {
             addLog(LogEntry(title: "Archived \(result.verified.count) item\(result.verified.count == 1 ? "" : "s") to \(target.lastPathComponent)",
                             bytes: 0, outcome: .freed, detail: "Copied and verified (SHA-256) in \(result.destination?.path ?? target.path). Originals unchanged."))
@@ -106,6 +109,48 @@ extension AppModel {
         let gone = Set(result.trashed)
         archiveItems.removeAll { gone.contains($0) }
         completed[Self.archiveOriginalsID] = nil
+    }
+
+    // MARK: Bring archived files back
+
+    /// Lists what's in the archive on the chosen drive (nil when there's no archive there).
+    func loadArchived() async {
+        guard !DemoData.isEnabled else { return }
+        guard let root = archiveTarget else { archivedItems = nil; return }
+        let found = await Task.detached { Archiver.archivedItems(on: root) }.value
+        archivedItems = found.isEmpty ? nil : found
+        archivedSelection.formIntersection(found.map(\.id))
+    }
+
+    /// Copies the ticked items back, checked file by file. The drive's copies stay.
+    func restoreArchived(to folder: URL? = nil) async {
+        guard let items = archivedItems?.filter({ archivedSelection.contains($0.id) }), !items.isEmpty,
+              restoreProgress == nil, !DemoData.isEnabled else { return }
+        restoreOutcomes = []
+        restoreProgress = (0, items.count)
+        for item in items {
+            let r = await Archiver.restore(item, to: folder)
+            restoreOutcomes.append(r)
+            if r.kind != .failed { archivedSelection.remove(item.id) }
+            restoreProgress = (restoreOutcomes.count, items.count)
+        }
+        restoreProgress = nil
+        let back = restoreOutcomes.filter { $0.kind == .restored }.count
+        if back > 0 {
+            addLog(LogEntry(title: "Brought back \(back) archived item\(back == 1 ? "" : "s")", bytes: 0, outcome: .freed,
+                            detail: "Copied from the archive drive and checked (SHA-256). The drive's copies are unchanged."))
+        }
+    }
+
+    func chooseRestoreFolder() async {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Restore Here"
+        panel.message = "Choose where to copy the ticked items. Nothing there is overwritten."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        await restoreArchived(to: url)
     }
 
     // MARK: Watched folders

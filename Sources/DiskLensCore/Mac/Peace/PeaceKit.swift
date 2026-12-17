@@ -184,6 +184,7 @@ public enum Archiver {
         }
         var verified: [String] = [], failures: [String] = []
         var bytes: Int64 = 0
+        var manifest = ArchiveManifest.load(folder) ?? ArchiveManifest(entries: [])
         for (i, path) in paths.enumerated() {
             let name = (path as NSString).lastPathComponent
             progress(Double(i) / Double(paths.count), "Copying \(name)")
@@ -200,7 +201,13 @@ public enum Archiver {
                 continue
             }
             verified.append(path)
-            bytes += size(of: path)
+            let itemBytes = size(of: path)
+            bytes += itemBytes
+            // Remembers where it came from, so Restore can put it back there later.
+            let copyPath = target.path
+            let sums = await Task.detached { hashes(copyPath) }.value
+            manifest.entries.append(.init(name: target.lastPathComponent, original: path, bytes: itemBytes, sha256: sums))
+            try? manifest.save(folder)
         }
         progress(1, "Done")
         return ArchiveResult(destination: folder, verified: verified, failures: failures, bytes: bytes)

@@ -121,9 +121,47 @@ enum DemoData {
         return [
             LogEntry(date: ago(days: 3.1), title: "iOS 17.2 simulator", bytes: 9_400 * mb, outcome: .freed, detail: "xcrun simctl runtime delete …"),
             LogEntry(date: ago(days: 3.1), title: "Docker build cache", bytes: 28 * gb, outcome: .freed, detail: "docker builder prune -a -f"),
-            LogEntry(date: ago(days: 3.2), title: "App caches", bytes: 14_300 * mb, outcome: .trashed, detail: "11 item(s) moved to the Trash"),
+            LogEntry(date: ago(days: 3.2), title: "App caches", bytes: 14_300 * mb, outcome: .trashed, detail: "11 item(s) moved to the Trash", moves: undoChecks.map(\.item)),
             LogEntry(date: ago(days: 3.2), title: "npm and npx cache", bytes: 8_200 * mb, outcome: .trashed, detail: "4 item(s) moved to the Trash"),
         ]
+    }
+
+    /// One of each kind, so the undo sheet shows what it says in every case.
+    static var undoChecks: [UndoCheck] {
+        func item(_ path: String, _ b: Int64) -> MovedItem { MovedItem(from: p(path), to: p(".Trash/" + (path as NSString).lastPathComponent), bytes: b) }
+        return [
+            UndoCheck(item: item("Library/Caches/com.example.studiocut", 6_100 * mb), verdict: .ready),
+            UndoCheck(item: item("Library/Caches/Chatterly", 4_800 * mb), verdict: .ready),
+            UndoCheck(item: item("Pictures/Birthday/IMG_2210.heic", 4 * mb), verdict: .readySwapping),
+            UndoCheck(item: item("Library/Caches/com.example.notes", 2_300 * mb), verdict: .blocked(.nameTaken)),
+            UndoCheck(item: item("Library/Caches/com.example.player", 1_100 * mb), verdict: .blocked(.gone)),
+        ]
+    }
+
+    static var trust: [String: TrustReport] {
+        guard !isWelcome else { return [:] }
+        var out: [String: TrustReport] = [:]
+        for (i, f) in appFootprints.enumerated() {
+            let source = DownloadSource(site: "example.com", via: "Safari", date: ago(days: 270))
+            out[f.app.path] = f.app.isManaged ? TrustReport(signer: .appStore, appleCheck: .notNeeded, seal: .intact)
+                : i == 0 ? TrustReport(signer: .developer("Example Studios Ltd"), appleCheck: .checked, seal: .intact, source: source)
+                : i == 1 ? TrustReport(signer: .anonymous, appleCheck: .notDone, seal: .intact)
+                : i == 2 ? TrustReport(signer: .developer("Sample Software GmbH"), appleCheck: .checked, seal: .broken, checkedEveryFile: true)
+                : TrustReport(signer: .developer("Example Studios Ltd"), appleCheck: .unknown, seal: .intact)
+        }
+        return out
+    }
+
+    static var startupOwners: [String: StartupOwner] {
+        let owners: [StartupOwner] = [.installed("Chatterly"), .gone("The program it starts"), .installed("StudioCut Pro"), .standalone]
+        return Dictionary(uniqueKeysWithValues: zip(startupItems.map(\.id), owners))
+    }
+
+    static var archivedItems: [ArchivedItem]? {
+        guard !isWelcome else { return nil }
+        return [ArchivedItem(path: "/Volumes/Backup/DiskLens Archive/2026-09-14/2021 Wedding footage", original: p("Movies/2021 Wedding footage"), bytes: 61 * gb, archived: ago(days: 94)),
+                ArchivedItem(path: "/Volumes/Backup/DiskLens Archive/2026-09-14/thesis-data", original: p("Documents/thesis-data"), bytes: 3_200 * mb, archived: ago(days: 94)),
+                ArchivedItem(path: "/Volumes/Backup/DiskLens Archive/2026-02-02/old-site.zip", original: nil, bytes: 740 * mb, archived: ago(days: 318))]
     }
 
     static var findings: [Finding] {

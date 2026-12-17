@@ -49,9 +49,31 @@ extension AppModel {
         orphanItems = await AppUninstaller.orphanedLeftovers(apps: apps)
         orphanSelection = []
         startupItems = StartupInspector.items()
+        startupOwners = Dictionary(startupItems.map { ($0.id, StartupInspector.owner(of: $0, apps: apps)) }, uniquingKeysWith: { a, _ in a })
         browserExtensions = StartupInspector.browserExtensions()
         appsScanned = .now
         appsProgress = nil
+        await checkTrust(apps.map(\.path))
+    }
+
+    /// Who signed each app, read from the apps themselves. Quick: the main program only.
+    private func checkTrust(_ paths: [String]) async {
+        trust = [:]
+        for path in paths {
+            trust[path] = await Task.detached(priority: .utility) { TrustCheck.report(for: path) }.value
+        }
+    }
+
+    /// Compares every file in one app with its signature. Can take a minute for very large apps.
+    func checkEveryFile(_ path: String) async {
+        guard !DemoData.isEnabled, trustChecking.insert(path).inserted else { return }
+        trust[path] = await Task.detached(priority: .userInitiated) { TrustCheck.report(for: path, everyFile: true) }.value
+        trustChecking.remove(path)
+    }
+
+    /// Startup items whose app or program is gone.
+    var orphanedStartup: [StartupItem] {
+        startupItems.filter { if case .gone = startupOwners[$0.id] { true } else { false } }
     }
 
     /// The app plus everything it keeps in your Library, as one review the user confirms.

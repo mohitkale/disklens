@@ -232,6 +232,8 @@ final class RecorderModel {
 
     // MARK: Managing recordings
 
+    /// Tells History what moved to the Trash, so it can be undone.
+    var onTrashed: ((LogEntry) -> Void)?
     /// Paths of recordings ticked in the list.
     var selectedRecordings: Set<String> = []
     /// Short confirmation after renaming or moving to the Trash.
@@ -251,20 +253,22 @@ final class RecorderModel {
 
     /// Moves recordings to the Trash (they can be put back from there until it's emptied).
     func moveToTrash(_ recordings: [RecentRecording]) {
-        var moved = 0
-        var bytes: Int64 = 0
+        var moves: [MovedItem] = []
         var failed: [String] = []
         for r in recordings {
             do {
-                try FileManager.default.trashItem(at: r.url, resultingItemURL: nil)
-                moved += 1
-                bytes += r.bytes
+                moves.append(try TrashMover.move(r.url.path, bytes: r.bytes))
             } catch {
                 failed.append(r.url.lastPathComponent)
             }
         }
         loadRecents()
-        var note = moved == 0 ? "" : "Moved \(moved) recording\(moved == 1 ? "" : "s") (\(ByteFormat.string(bytes))) to the Trash. Put \(moved == 1 ? "it" : "them") back from the Trash if you change your mind."
+        let moved = moves.count, bytes = moves.reduce(0) { $0 + $1.bytes }
+        if moved > 0 {
+            onTrashed?(LogEntry(title: "Removed \(moved) recording\(moved == 1 ? "" : "s")", bytes: bytes, outcome: .trashed,
+                                detail: "\(moved) item(s) moved to the Trash", moves: moves))
+        }
+        var note = moved == 0 ? "" : "Moved \(moved) recording\(moved == 1 ? "" : "s") (\(ByteFormat.string(bytes))) to the Trash. Undo it in History if you change your mind."
         if !failed.isEmpty { note += (note.isEmpty ? "" : " ") + "Couldn't move: \(failed.prefix(3).joined(separator: ", "))." }
         recentsNote = note
     }

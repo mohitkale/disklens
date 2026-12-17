@@ -124,7 +124,8 @@ extension AppModel {
         if ok > 0 {
             addLog(LogEntry(title: "Privacy Shield: \(job.level == .location ? "removed location" : "removed identifying info")",
                             bytes: 0, outcome: job.mode == .replaceOriginal ? .trashed : .freed,
-                            detail: "\(ok) file(s) cleaned" + (job.mode == .replaceOriginal ? "; originals moved to the Trash" : "; clean copies saved next to the originals")))
+                            detail: "\(ok) file(s) cleaned" + (job.mode == .replaceOriginal ? "; originals moved to the Trash" : "; clean copies saved next to the originals"),
+                            moves: privacyJob?.results.compactMap(\.move)))
         }
         privacyJob?.phase = .finished
     }

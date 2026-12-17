@@ -117,6 +117,7 @@ final class AppModel {
     let recorder = RecorderModel()
     private(set) var snapshots: [Snapshot] = []
     private(set) var log: [LogEntry] = []
+    var undoJob: UndoJob?
     private(set) var findings: [Finding] = []
     /// When the current findings were produced.
     private(set) var findingsDate: Date?
@@ -226,6 +227,10 @@ final class AppModel {
     var archiveSizes: [String: Int64] = [:]
     var archiveProgress: (fraction: Double, message: String)?
     var archiveResult: ArchiveResult?
+    var archivedItems: [ArchivedItem]?
+    var archivedSelection: Set<String> = []
+    var restoreProgress: (done: Int, total: Int)?
+    var restoreOutcomes: [RestoreOutcome] = []
     var watchedFolders: [WatchedFolder] = []
 
     // MARK: Apps state (logic in AppModel+Apps.swift)
@@ -238,6 +243,9 @@ final class AppModel {
     var orphanItems: [FindingItem] = []
     var orphanSelection: Set<String> = []
     var startupItems: [StartupItem] = []
+    var startupOwners: [String: StartupOwner] = [:]
+    var trust: [String: TrustReport] = [:]
+    var trustChecking: Set<String> = []
     var browserExtensions: [BrowserExtension] = []
 
     // MARK: Duplicates state (logic in AppModel+Duplicates.swift)
@@ -254,6 +262,7 @@ final class AppModel {
     var similarScanned: Date?
 
     init() {
+        recorder.onTrashed = { [weak self] entry in self?.addLog(entry) }
         if DemoData.isEnabled {
             snapshots = DemoData.snapshots
             log = DemoData.log
@@ -284,6 +293,9 @@ final class AppModel {
             orphanItems = DemoData.orphanItems
             orphanSelection = Set(orphanItems.prefix(2).map(\.path))
             startupItems = DemoData.startupItems
+            startupOwners = DemoData.startupOwners
+            trust = DemoData.trust
+            archivedItems = DemoData.archivedItems
             browserExtensions = DemoData.browserExtensions
             sensitiveFindings = DemoData.sensitiveFindings
             sensitiveScanned = sensitiveFindings.isEmpty ? nil : Date()
@@ -544,6 +556,8 @@ final class AppModel {
 
     func runPlan() async {
         guard var current = plan, current.canRun else { return }
+        // Sample data isn't real: never run its commands, and never write it into the real history.
+        guard !DemoData.isEnabled else { plan = nil; return }
         current.phase = .running
         plan = current
         for entry in current.included {
@@ -556,7 +570,7 @@ final class AppModel {
 
             var detail = entry.finding.action.commandLine ?? "\(result.trashed.count) item(s) moved to the Trash"
             if !result.failures.isEmpty { detail += ". Problems: " + result.failures.joined(separator: "; ") }
-            log.insert(LogEntry(title: entry.finding.title, bytes: result.bytes, outcome: result.outcome, detail: detail), at: 0)
+            log.insert(LogEntry(title: entry.finding.title, bytes: result.bytes, outcome: result.outcome, detail: detail, moves: result.moves), at: 0)
         }
         store.saveLog(log)
         pruneDuplicates()
@@ -572,6 +586,12 @@ final class AppModel {
 
     func addLog(_ entry: LogEntry) {
         log.insert(entry, at: 0)
+        if !DemoData.isEnabled { store.saveLog(log) }
+    }
+
+    func updateLog(_ entry: LogEntry) {
+        guard let i = log.firstIndex(where: { $0.id == entry.id }) else { return }
+        log[i] = entry
         if !DemoData.isEnabled { store.saveLog(log) }
     }
 

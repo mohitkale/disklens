@@ -107,10 +107,20 @@ enum Headless {
               + "(\(ByteFormat.string(prints.reduce(0) { $0 + $1.leftoverBytes })) total); largest app+data: \(ByteFormat.string(prints.first?.totalBytes ?? 0)). "
               + String(format: "%.0fs", Date().timeIntervalSince(t)))
         t = Date()
+        let trust = apps.map { TrustCheck.report(for: $0.path) }
+        let named = trust.filter { if case .developer = $0.signer { true } else { false } }
+        print("Trust: \(trust.filter { $0.signer == .apple || $0.signer == .appStore }.count) Apple or App Store, \(named.count) named developers "
+              + "(\(named.filter { $0.appleCheck == .checked }.count) confirmed checked by Apple), \(trust.filter { $0.signer == .anonymous }.count) maker unknown, "
+              + "\(trust.filter { $0.signer == .unsigned || $0.signer == .unreadable }.count) unsigned or unreadable, \(trust.filter { $0.seal == .broken }.count) changed after signing, "
+              + "\(trust.filter { $0.source?.site != nil }.count) with a known website. " + String(format: "%.0fs", Date().timeIntervalSince(t)))
+        t = Date()
         let orphans = await AppUninstaller.orphanedLeftovers(apps: apps)
         print("Leftovers of removed apps: \(orphans.count) folders, \(ByteFormat.string(orphans.reduce(0) { $0 + $1.bytes })). " + String(format: "%.0fs", Date().timeIntervalSince(t)))
         let startup = StartupInspector.items()
         let ext = StartupInspector.browserExtensions()
+        let owners = startup.map { StartupInspector.owner(of: $0, apps: apps) }
+        print("Startup owners: \(owners.filter { if case .installed = $0 { true } else { false } }.count) matched to an app, "
+              + "\(owners.filter { if case .gone = $0 { true } else { false } }.count) with their app gone, \(owners.filter { $0 == .unknown }.count) couldn't check")
         print("Startup items: \(startup.count) (\(startup.filter { $0.kind == .userAgent }.count) yours); browser extensions: \(ext.count), "
               + "\(ext.filter(StartupInspector.readsAllSites).count) can read every website")
     }

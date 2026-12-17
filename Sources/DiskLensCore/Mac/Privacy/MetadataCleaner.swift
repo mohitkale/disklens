@@ -69,9 +69,11 @@ public enum MetadataCleaner {
         public let message: String
         /// True when the image had to be re-encoded (at maximum quality) instead of copied losslessly.
         public let reencoded: Bool
+        /// Where the original went, for Undo (nil when it stayed put).
+        public var move: MovedItem? = nil
     }
 
-    public static func clean(_ report: MetadataReport, level: Level, mode: Mode) async -> Result {
+    public static func clean(_ report: MetadataReport, level: Level, mode: Mode, using mover: TrashMover.Mover = TrashMover.system) async -> Result {
         let original = URL(fileURLWithPath: report.path)
         if mode == .replaceOriginal, !Executor.isSafeToTrash(report.path, home: NSHomeDirectory()) {
             return Result(path: report.path, output: nil, ok: false, message: "This file is outside the folders DiskLens may change.", reencoded: false)
@@ -108,9 +110,14 @@ public enum MetadataCleaner {
                 try FileManager.default.moveItem(at: temp, to: target)
                 return Result(path: report.path, output: target.path, ok: true, message: "Saved \(target.lastPathComponent)", reencoded: reencoded)
             case .replaceOriginal:
-                try FileManager.default.trashItem(at: original, resultingItemURL: nil)
-                try FileManager.default.moveItem(at: temp, to: original)
-                return Result(path: report.path, output: original.path, ok: true, message: "Cleaned. The original is in the Trash.", reencoded: reencoded)
+                var move = try TrashMover.move(original.path, bytes: FileStamp.of(original.path)?.size ?? 0, using: mover)
+                do { try FileManager.default.moveItem(at: temp, to: original) } catch {
+                    // Never leave the place empty: the original goes straight back.
+                    if let to = move.to { try? FileManager.default.moveItem(atPath: to, toPath: original.path) }
+                    throw error
+                }
+                move.replacement = FileStamp.of(original.path)
+                return Result(path: report.path, output: original.path, ok: true, message: "Cleaned. The original is in the Trash.", reencoded: reencoded, move: move)
             }
         } catch {
             try? FileManager.default.removeItem(at: temp)
