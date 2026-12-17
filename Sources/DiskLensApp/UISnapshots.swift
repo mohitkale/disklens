@@ -80,6 +80,20 @@ enum UISnapshots {
             model.section = .health
             try? await Task.sleep(for: .seconds(2))
             shot("health")
+            model.section = .record
+            model.recorder.mode = .screenAndCamera
+            try? await Task.sleep(for: .seconds(2))
+            shot("record-camera")
+            model.recorder.mode = .screen
+            model.recorder.selectedRecordings = Set(model.recorder.recents.prefix(2).map(\.url.path))
+            if let scroll = largestScrollView(in: window.contentView), let doc = scroll.documentView {
+                let y = doc.isFlipped ? max(0, doc.frame.height - scroll.contentView.bounds.height) : 0
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("record-list")
+            model.recorder.selectedRecordings = []
             model.section = .apps
             for tab in [AppsTab.leftovers, .startup, .extensions] {
                 model.appsTab = tab
@@ -108,6 +122,18 @@ enum UISnapshots {
         model.section = .overview
         FileHandle.standardError.write(Data("snapshots written to \(directory)\n".utf8))
         if DemoData.isEnabled { NSApp.terminate(nil) }
+    }
+
+    /// The page's main scroll view (the biggest one), for scrolling a snapshot to the bottom.
+    private static func largestScrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        var found: [NSScrollView] = []
+        func walk(_ v: NSView) {
+            if let s = v as? NSScrollView { found.append(s) }
+            v.subviews.forEach(walk)
+        }
+        walk(view)
+        return found.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
     /// CGWindowListCreateImage is hidden from the macOS 15+ SDK but still works for an app's own windows.
