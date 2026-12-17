@@ -57,10 +57,11 @@ public enum SleepKit {
             }
         }
         // One line per app and reason; the earliest start and the stronger effect win.
-        return Dictionary(grouping: out) { $0.app + $0.reason }.values.map { g in
+        let groups: [String: [SleepBlocker]] = Dictionary(grouping: out) { $0.app + $0.reason }
+        let merged: [SleepBlocker] = groups.values.map { (g: [SleepBlocker]) -> SleepBlocker in
             SleepBlocker(app: g[0].app, reason: g[0].reason, since: g.compactMap(\.since).min(), screen: g.contains(where: \.screen))
         }
-        .sorted { $0.app.localizedStandardCompare($1.app) == .orderedAscending }
+        return merged.sorted { $0.app.localizedStandardCompare($1.app) == .orderedAscending }
     }
 
     public static func sentence(_ b: [SleepBlocker]?) -> String {
@@ -68,7 +69,8 @@ public enum SleepKit {
         if b.isEmpty { return "Nothing is stopping your Mac from sleeping. It will sleep by itself when you stop using it, as set in System Settings." }
         let names = Array(NSOrderedSet(array: b.map(\.app))) as! [String]
         let screen = b.contains(where: \.screen)
-        return "\(ShareReport.list(names)) \(names.count == 1 ? "is" : "are") keeping your Mac awake\(screen ? ", with the screen on" : ""). Quit \(names.count == 1 ? "it" : "them"), or stop what \(names.count == 1 ? "it's" : "they're") doing, if you want it to sleep."
+        let one = names.count == 1, verb = one ? "is" : "are", them = one ? "it" : "them", they = one ? "it's" : "they're"
+        return "\(ShareReport.list(names)) \(verb) keeping your Mac awake\(screen ? ", with the screen on" : ""). Quit \(them), or stop what \(they) doing, if you want it to sleep."
     }
 }
 

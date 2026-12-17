@@ -49,8 +49,11 @@ final class VideoEditModel {
             if info == nil { message = (false, "This video couldn't be opened.", nil) }
             languages = await Task.detached { Transcriber.languages }.value
             let mine = Locale.current.identifier(.bcp47), short = Locale.current.language.languageCode?.identifier ?? "en"
-            language = (languages.first { $0.identifier(.bcp47) == mine } ?? languages.first { $0.language.languageCode?.identifier == short && $0.region?.identifier == "US" }
-                ?? languages.first { $0.language.languageCode?.identifier == short } ?? languages.first)?.identifier ?? ""
+            let exact: Locale? = languages.first { $0.identifier(.bcp47) == mine }
+            let same: [Locale] = languages.filter { $0.language.languageCode?.identifier == short }
+            let american: Locale? = same.first { $0.region?.identifier == "US" }
+            let best: Locale? = exact ?? american ?? same.first ?? languages.first
+            language = best?.identifier ?? ""
         }
     }
 

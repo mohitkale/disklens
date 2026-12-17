@@ -178,7 +178,8 @@ extension AppModel {
         Task {
             let size = await DiskMeasure.size(of: url.path) ?? 0
             // Start the limit comfortably above today's size.
-            let limit = max(1_000_000_000, Int64((Double(size) * 1.5 / 1e9).rounded(.up) * 1e9))
+            let gigabytes: Double = (Double(size) * 1.5 / 1e9).rounded(.up)
+            let limit: Int64 = max(1_000_000_000, Int64(gigabytes * 1e9))
             watchedFolders.append(WatchedFolder(path: url.path, limitBytes: limit, lastBytes: size))
             saveWatched()
         }

@@ -105,7 +105,8 @@ final class MediaExtrasTests: XCTestCase {
         let ctx = CGContext(data: nil, width: 640, height: 480, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         for x in 0..<16 { for y in 0..<12 where (x + y + seed) % 2 == 0 {
-            ctx.setFillColor(CGColor(red: CGFloat((x * 37 + seed * 11) % 255) / 255, green: CGFloat((y * 53 + seed * 7) % 255) / 255, blue: 0.5, alpha: 1))
+            let red = CGFloat((x * 37 + seed * 11) % 255), green = CGFloat((y * 53 + seed * 7) % 255)
+            ctx.setFillColor(CGColor(red: red / 255, green: green / 255, blue: 0.5, alpha: 1))
             ctx.fill(CGRect(x: CGFloat(x * 40) + shift, y: CGFloat(y * 40), width: 40, height: 40))
         } }
         ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))

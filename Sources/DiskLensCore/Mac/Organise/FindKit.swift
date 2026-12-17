@@ -156,9 +156,10 @@ public struct FileQuery: Equatable, Sendable {
             let r = await Shell.run("/usr/bin/mdfind", ["-onlyin", folder, predicate], timeout: 20, captureStderr: false)
             asked = r.ok && !r.timedOut
             let known = Set(paths)
-            let extra = r.out.split(separator: "\n").map(String.init).filter { p in
-                p.hasPrefix(folder + "/") && !known.contains(p)
-                    && !p.dropFirst(folder.count).split(separator: "/").dropLast().contains { $0.hasPrefix(".") || Self.skip.contains(String($0)) }
+            let extra = r.out.split(separator: "\n").map(String.init).filter { (p: String) -> Bool in
+                guard p.hasPrefix(folder + "/"), !known.contains(p) else { return false }
+                let folders = p.dropFirst(folder.count).split(separator: "/").dropLast()
+                return !folders.contains { $0.hasPrefix(".") || Self.skip.contains(String($0)) }
             }
             text = extra.count
             paths += extra

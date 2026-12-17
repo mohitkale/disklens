@@ -64,14 +64,26 @@ public enum VideoEdit {
     /// How to fit `seconds` into `bytes`, or nil when the result would be unwatchable.
     static func plan(bytes: Int64, seconds: Double, size: CGSize, fps: Double, sound: Bool, density: Double = 0.03) -> (size: CGSize, video: Int, audio: Int)? {
         let total = Double(bytes) * 8 * 0.95 / max(0.1, seconds)
-        let audio = sound ? (total > 600_000 ? 128_000.0 : 64_000) : 0
+        let audio: Double = !sound ? 0 : total > 600_000 ? 128_000 : 64_000
         let video = total - audio
         guard video >= 90_000 else { return nil }
-        let pixels = video / (min(60, max(15, fps)) * density), scale = min(1, (pixels / Double(size.width * size.height)).squareRoot())
-        return (RecordingSize.fit(CGSize(width: size.width * scale, height: size.height * scale)), min(40_000_000, Int(video)), Int(audio))
+        let rate: Double = min(60, max(15, fps))
+        let pixels: Double = video / (rate * density)
+        let have = Double(size.width * size.height)
+        let scale = CGFloat(min(1, (pixels / have).squareRoot()))
+        let smaller = CGSize(width: size.width * scale, height: size.height * scale)
+        return (RecordingSize.fit(smaller), min(40_000_000, Int(video)), Int(audio))
     }
 
-    public static func smallest(seconds: Double, sound: Bool) -> Int64 { Int64((90_000 + (sound ? 64_000 : 0)) * max(0.1, seconds) / 8 / 0.95) + 1000 }
+    public static func smallest(seconds: Double, sound: Bool) -> Int64 {
+        let bits: Double = sound ? 154_000 : 90_000
+        return Int64(bits * max(0.1, seconds) / 8 / 0.95) + 1000
+    }
+
+    private static func fileBytes(_ url: URL) -> Int64 {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return Int64(attributes?[.size] as? Int ?? 0)
+    }
 
     /// A copy no larger than `bytes`. The size is checked, not assumed.
     public static func shrink(_ url: URL, under bytes: Int64, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
@@ -84,12 +96,14 @@ public enum VideoEdit {
             // Only ever our own earlier try: the name was free when we started.
             try? FileManager.default.removeItem(at: out)
             try await write(url, to: out, Options(video: (p.size, p.video), audioBitrate: max(64_000, p.audio)), progress: progress)
-            let made = Int64((try? FileManager.default.attributesOfItem(atPath: out.path))?[.size] as? Int ?? 0)
+            let made = fileBytes(out)
             if made <= bytes { return out }
-            budget = Int64(Double(budget) * Double(bytes) / Double(max(1, made)) * 0.95)
+            let over: Double = Double(bytes) / Double(max(1, made))
+            budget = Int64(Double(budget) * over * 0.95)
         }
         try? FileManager.default.removeItem(at: out)
-        throw Failure("\(ByteFormat.string(bytes)) is too small for a video this long. Try \(ByteFormat.string(max(bytes, smallest(seconds: i.seconds, sound: i.hasSound)) * 2)) or more, or trim it first.")
+        let enough: Int64 = max(bytes, smallest(seconds: i.seconds, sound: i.hasSound)) * 2
+        throw Failure("\(ByteFormat.string(bytes)) is too small for a video this long. Try \(ByteFormat.string(enough)) or more, or trim it first.")
     }
 
     // MARK: Writing

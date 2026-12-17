@@ -32,7 +32,10 @@ public enum SoundCleanup {
     final class Transform {
         private let forward = vDSP_DFT_zrop_CreateSetup(nil, vDSP_Length(size), .FORWARD)!
         private let backward = vDSP_DFT_zrop_CreateSetup(nil, vDSP_Length(size), .INVERSE)!
-        let window: [Float] = (0..<size).map { Float(sin(Double.pi * (Double($0) + 0.5) / Double(size))) }
+        let window: [Float] = (0..<size).map { (i: Int) -> Float in
+            let turn: Double = (Double(i) + 0.5) / Double(size)
+            return Float(sin(Double.pi * turn))
+        }
         var re = [Float](repeating: 0, count: size / 2), im = [Float](repeating: 0, count: size / 2)
 
         deinit { vDSP_DFT_DestroySetup(forward); vDSP_DFT_DestroySetup(backward) }
