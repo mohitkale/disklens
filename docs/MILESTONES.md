@@ -89,14 +89,14 @@ A task isn't done until its good, warning and "couldn't check" sentences are wri
 
 *Finish paperwork and share safely, with nothing uploaded.*
 
-- [ ] **M** Reorder, rotate, delete and extract PDF pages
-- [ ] **M** Sign and fill in forms
-- [ ] **S** Add a password, or remove one you know
-- [ ] **S** Page numbers and watermark; images to PDF and PDF to images
-- [ ] **M** **Cover up images:** blur faces and black out text permanently, checked by reading the result again
-- [ ] **M** **Capture text** from any part of the screen
-- [ ] **M** Mark up screenshots: arrows, boxes, crop, background
-- [ ] **M** **Before you share:** drop in a file and see what it would reveal, with one button to fix it
+- [x] **M** Reorder, rotate, delete and extract PDF pages
+- [x] **M** Sign and fill in forms
+- [x] **S** Add a password, or remove one you know
+- [x] **S** Page numbers and watermark; images to PDF and PDF to images
+- [x] **M** **Cover up images:** blur faces and black out text permanently, checked by reading the result again
+- [x] **M** **Capture text** from any part of the screen
+- [x] **M** Mark up screenshots: arrows, boxes, crop, background
+- [x] **M** **Before you share:** drop in a file and see what it would reveal, with one button to fix it
 
 > "This photo shows 3 faces and a card number, and records where it was taken. All of it can be removed in a copy."
 

@@ -34,6 +34,8 @@ struct DiskLensApp: App {
                 Button("Quick Clean…") { Task { await model.quickClean() } }
                     .keyboardShortcut("k")
                     .disabled(model.isBusy)
+                Button("Capture Text from Screen") { model.captureText() }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
             }
         }
 
@@ -76,6 +78,7 @@ struct ContentView: View {
             case .cleanup: CleanupView()
             case .shrink: ShrinkView()
             case .pdf: PDFToolsView()
+            case .share: ShareView()
             case .organise: OrganiseView()
             case .health: HealthView()
             case .duplicates: DuplicatesView()
@@ -106,6 +109,7 @@ struct ContentView: View {
         case .overview: "Drive usage, insights and categories"
         case .cleanup: "Everything that can be cleaned, with what depends on it. Safe total shown on the right."
         case .shrink: "Make big videos, PDFs and photos smaller, and see which files would save the most"
+        case .share: "See what a file gives away before you send it, cover faces and text, and copy text off the screen"
         case .organise: "Find files by what you remember, rename many at once, sort Downloads, and see where files came from"
         case .health: "Is my Mac OK? A full checkup, what's slowing it down, your drive's health, what \"System Data\" really is, archiving to an external drive, and watched folders"
         case .pdf: "Compress, merge, split, make searchable and redact PDFs, on this Mac"

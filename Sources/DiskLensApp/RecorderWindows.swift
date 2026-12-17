@@ -13,7 +13,7 @@ final class AreaSelector {
     private var windows: [NSWindow] = []
     private var completion: (((display: CGDirectDisplayID, rect: CGRect)?) -> Void)?
 
-    func begin(_ done: @escaping ((display: CGDirectDisplayID, rect: CGRect)?) -> Void) {
+    func begin(hint: String = "Drag to select the part of the screen to record · Esc to cancel", smallest: CGFloat = 40, _ done: @escaping ((display: CGDirectDisplayID, rect: CGRect)?) -> Void) {
         finish(nil)
         completion = done
         for screen in NSScreen.screens {
@@ -25,6 +25,8 @@ final class AreaSelector {
             window.ignoresMouseEvents = false
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             let view = AreaSelectionView(frame: CGRect(origin: .zero, size: screen.frame.size))
+            view.hint = hint
+            view.smallest = smallest
             view.onDone = { [weak self] rect in
                 self?.finish(rect.map { (CGDirectDisplayID(number.uint32Value), $0) })
             }
@@ -55,6 +57,8 @@ private final class KeyableWindow: NSWindow {
 
 private final class AreaSelectionView: NSView {
     var onDone: ((CGRect?) -> Void)?
+    var hint = ""
+    var smallest: CGFloat = 40
     private var start: CGPoint?
     private var current: CGRect?
 
@@ -80,7 +84,7 @@ private final class AreaSelectionView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let r = current, r.width >= 40, r.height >= 40 else {
+        guard let r = current, r.width >= smallest, r.height >= smallest else {
             current = nil
             needsDisplay = true
             return
@@ -92,7 +96,7 @@ private final class AreaSelectionView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.withAlphaComponent(0.35).setFill()
         bounds.fill()
-        let hint = current == nil ? "Drag to select the part of the screen to record · Esc to cancel"
+        let hint = current == nil ? self.hint
             : "\(Int(current!.width)) × \(Int(current!.height))"
         if let r = current {
             NSColor.clear.setFill()

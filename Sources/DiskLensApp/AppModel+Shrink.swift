@@ -15,10 +15,17 @@ struct FileOutcome: Hashable {
 }
 
 enum PDFTool: String, CaseIterable, Identifiable {
-    case compress, merge, split, searchable, redact
+    case pages, sign, compress, merge, split, pictures, stamp, password, searchable, redact
+    /// Works on one PDF at a time.
+    var isSingle: Bool { self == .redact || self == .pages || self == .sign }
     var id: Self { self }
     var title: String {
         switch self {
+        case .pages: "Arrange Pages"
+        case .sign: "Sign & Fill In"
+        case .pictures: "Pictures"
+        case .stamp: "Numbers & Watermark"
+        case .password: "Password"
         case .compress: "Compress"
         case .merge: "Merge"
         case .split: "Split"
@@ -28,6 +35,11 @@ enum PDFTool: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
+        case .pages: "square.grid.2x2"
+        case .sign: "signature"
+        case .pictures: "photo.on.rectangle"
+        case .stamp: "number"
+        case .password: "lock"
         case .compress: "arrow.down.right.and.arrow.up.left"
         case .merge: "rectangle.stack.badge.plus"
         case .split: "scissors"
@@ -129,18 +141,43 @@ extension AppModel {
     // MARK: PDF Tools
 
     func addPDFs(_ paths: [String]) {
-        for p in paths where p.lowercased().hasSuffix(".pdf") && !pdfFiles.contains(p) { pdfFiles.append(p) }
+        for p in paths where !pdfFiles.contains(p) && (p.lowercased().hasSuffix(".pdf") || pdfTool == .pictures && MetadataInspector.kind(for: p) == .image) { pdfFiles.append(p) }
+        prepareSinglePDF()
         if pdfTool == .redact, let first = pdfFiles.first { redactSuggestions = PDFTools.suggestedTerms(first) }
     }
 
     func choosePDFs() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.allowsMultipleSelection = pdfTool != .redact
+        panel.allowedContentTypes = pdfTool == .pictures ? [.pdf, .image] : [.pdf]
+        panel.allowsMultipleSelection = !pdfTool.isSingle
         panel.message = "Choose PDFs. DiskLens saves new files next to them; the originals stay exactly as they are."
         guard panel.runModal() == .OK else { return }
-        if pdfTool == .redact { pdfFiles = [] }
+        if pdfTool.isSingle { pdfFiles = [] }
         addPDFs(panel.urls.map(\.path))
+    }
+
+    /// Gets the page editor or signing view ready for the first PDF.
+    func prepareSinglePDF() {
+        guard let first = pdfFiles.first else { pageEdits = []; return }
+        if pdfTool == .pages { loadPages() }
+        if pdfTool == .sign, signing.path != first { openForSigning(first) }
+    }
+
+    func loadPages() {
+        pickedPages = []
+        pageEdits = pdfFiles.first.flatMap(PDFTools.info).map { (0..<$0.pages).map { PageEdit(page: $0) } } ?? []
+    }
+
+    func turnPages(_ by: Int) { for i in pageEdits.indices where pickedPages.contains(pageEdits[i].id) { pageEdits[i].turns += by } }
+
+    func savePages(onlyPicked: Bool) {
+        guard let f = pdfFiles.first, !DemoData.isEnabled else { return }
+        let r = PDFTools.arrange(f, pages: onlyPicked ? pageEdits.filter { pickedPages.contains($0.id) } : pageEdits, suffix: onlyPicked ? "extract" : "edited")
+        pdfResults[f] = outcome(r, f)
+    }
+
+    private func outcome(_ r: PDFTools.Output, _ f: String) -> FileOutcome {
+        FileOutcome(ok: r.ok, outputs: r.path.map { [$0] } ?? [], before: fileSize(f), after: r.path.map(fileSize) ?? 0, message: r.message)
     }
 
     var redactTermList: [String] {
@@ -163,6 +200,26 @@ extension AppModel {
             } catch {
                 pdfResults[files[0]] = FileOutcome(ok: false, outputs: [], before: 0, after: 0, message: error.localizedDescription)
             }
+        case .pages, .sign: break
+        case .pictures:
+            let pictures = files.filter { !$0.lowercased().hasSuffix(".pdf") }
+            if let first = pictures.first {
+                let dest = URL(fileURLWithPath: first).deletingLastPathComponent().appendingPathComponent("Pictures.pdf"), fit = picturesFitPaper
+                let r = await Task.detached { PDFTools.fromPictures(pictures, fitPaper: fit, to: dest) }.value
+                pdfResults[first] = outcome(r, first)
+            }
+            for f in files where f.lowercased().hasSuffix(".pdf") {
+                let png = picturesAsPNG
+                let r = await Task.detached { PDFTools.toPictures(f, png: png) }.value
+                pdfResults[f] = FileOutcome(ok: !r.urls.isEmpty, outputs: r.urls.first.map { [$0.deletingLastPathComponent().path] } ?? [], before: 0, after: 0, message: r.message)
+            }
+        case .stamp:
+            for f in files { pdfResults[f] = outcome(PDFTools.stamp(f, numbers: stampNumbers, startAt: stampStart, total: stampTotal, watermark: stampWatermark), f) }
+        case .password:
+            for f in files { pdfResults[f] = outcome(passwordRemoves ? PDFTools.unprotect(f, password: pdfPassword) : PDFTools.protect(f, password: pdfPassword), f) }
+            // Not kept any longer than needed.
+            pdfPassword = ""
+            pdfPasswordAgain = ""
         case .split:
             let ranges = pdfSplitRanges.trimmingCharacters(in: .whitespaces).isEmpty ? nil : PDFTools.parseRanges(pdfSplitRanges)
             if ranges == nil && !pdfSplitRanges.trimmingCharacters(in: .whitespaces).isEmpty {

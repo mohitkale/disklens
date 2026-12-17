@@ -13,27 +13,24 @@ struct PDFToolsView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("PDF Tools").font(.system(size: 26, weight: .bold, design: .rounded))
-                        Text("Everything happens on this Mac: your PDFs are never uploaded. New files are saved next to the originals.")
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("Tool", selection: $model.pdfTool) {
-                        ForEach(PDFTool.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                    }
-                    .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 560).handCursor()
-                    .onChange(of: model.pdfTool) { _, tool in
-                        model.pdfResults = [:]
-                        if tool == .redact, model.pdfFiles.count > 1 { model.pdfFiles = Array(model.pdfFiles.prefix(1)) }
-                        if tool == .redact, let f = model.pdfFiles.first { model.redactSuggestions = PDFTools.suggestedTerms(f) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("PDF Tools").font(.system(size: 26, weight: .bold, design: .rounded)).accessibilityAddTraits(.isHeader)
+                    Text("Everything happens on this Mac: your PDFs are never uploaded. New files are saved next to the originals.")
+                        .foregroundStyle(.secondary)
+                }
+                FlowLayout(spacing: 8) {
+                    ForEach(PDFTool.allCases) { tool in
+                        Button { choose(tool) } label: { Label(tool.title, systemImage: tool.symbol) }
+                            .buttonStyle(model.pdfTool == tool ? AnyButtonStyle(GradientButtonStyle()) : AnyButtonStyle(SoftButtonStyle(tint: .secondary)))
+                            .accessibilityAddTraits(model.pdfTool == tool ? .isSelected : [])
                     }
                 }
                 HStack(alignment: .top, spacing: 18) {
                     files
                     options.frame(width: 420)
                 }
+                if !model.pdfFiles.isEmpty, model.pdfTool == .pages { PDFPagesEditor() }
+                if model.pdfTool == .sign, model.signing.doc != nil { PDFSignEditor() }
             }
             .padding(28)
             .frame(maxWidth: 1180)
@@ -43,11 +40,20 @@ struct PDFToolsView: View {
         .navigationTitle("PDF Tools")
     }
 
+    private func choose(_ tool: PDFTool) {
+        model.pdfTool = tool
+        model.pdfResults = [:]
+        if tool != .pictures { model.pdfFiles.removeAll { !$0.lowercased().hasSuffix(".pdf") } }
+        if tool.isSingle, model.pdfFiles.count > 1 { model.pdfFiles = Array(model.pdfFiles.prefix(1)) }
+        if tool == .redact, let f = model.pdfFiles.first { model.redactSuggestions = PDFTools.suggestedTerms(f) }
+        model.prepareSinglePDF()
+    }
+
     private var files: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: model.pdfTool == .merge ? "PDFs, in order" : model.pdfTool == .redact ? "PDF" : "PDFs",
-                          subtitle: model.pdfFiles.isEmpty ? "Drop PDFs here or choose them." : model.pdfTool == .merge ? "Drag to change the order." : nil,
+            SectionHeader(title: model.pdfTool == .merge ? "PDFs, in order" : model.pdfTool.isSingle ? "PDF" : model.pdfTool == .pictures ? "Pictures or PDFs" : "PDFs",
+                          subtitle: model.pdfFiles.isEmpty ? model.pdfTool == .pictures ? "Pictures become one PDF. Each PDF becomes a folder of pictures." : "Drop PDFs here or choose them." : model.pdfTool == .merge ? "Drag to change the order." : nil,
                           symbol: "doc.richtext")
             if model.pdfFiles.isEmpty {
                 VStack(spacing: 10) {
@@ -61,10 +67,10 @@ struct PDFToolsView: View {
                 PDFFileRow(path: path, index: index)
             }
             HStack {
-                Button { model.choosePDFs() } label: { Label(model.pdfTool == .redact ? "Choose PDF…" : "Add PDFs…", systemImage: "plus") }
+                Button { model.choosePDFs() } label: { Label(model.pdfTool.isSingle ? "Choose PDF…" : model.pdfTool == .pictures ? "Add Files…" : "Add PDFs…", systemImage: "plus") }
                     .buttonStyle(SoftButtonStyle())
                 if !model.pdfFiles.isEmpty {
-                    Button("Clear") { model.pdfFiles = []; model.pdfResults = [:]; model.redactSuggestions = [] }
+                    Button("Clear") { model.pdfFiles = []; model.pdfResults = [:]; model.redactSuggestions = []; model.pageEdits = []; model.signing.doc = nil; model.signing.path = nil }
                         .buttonStyle(SoftButtonStyle(tint: .secondary))
                 }
             }
@@ -73,8 +79,8 @@ struct PDFToolsView: View {
         .premiumCard()
         .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.brandStart, lineWidth: dropping ? 2 : 0))
         .dropDestination(for: URL.self) { urls, _ in
-            if model.pdfTool == .redact { model.pdfFiles = [] }
-            model.addPDFs(model.pdfTool == .redact ? Array(urls.map(\.path).prefix(1)) : urls.map(\.path))
+            if model.pdfTool.isSingle { model.pdfFiles = [] }
+            model.addPDFs(model.pdfTool.isSingle ? Array(urls.map(\.path).prefix(1)) : urls.map(\.path))
             return true
         } isTargeted: { dropping = $0 }
     }
@@ -84,6 +90,40 @@ struct PDFToolsView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: model.pdfTool.title, symbol: model.pdfTool.symbol)
             switch model.pdfTool {
+            case .pages:
+                note("Saves a copy with the pages in the order below. Pages you leave out stay in the original.")
+                HStack {
+                    Button("Save Only the Picked Pages") { model.savePages(onlyPicked: true) }.buttonStyle(SoftButtonStyle()).disabled(model.pickedPages.isEmpty)
+                    Spacer()
+                    Button("Save a Copy") { model.savePages(onlyPicked: false) }.buttonStyle(GradientButtonStyle()).disabled(model.pageEdits.isEmpty)
+                }
+            case .sign:
+                signOptions
+            case .pictures:
+                Toggle("Fit each picture on a sheet of paper", isOn: $model.picturesFitPaper)
+                Picker("Pages saved as", selection: $model.picturesAsPNG) { Text("JPEG (smaller)").tag(false); Text("PNG (exact)").tag(true) }
+                note("Location and camera details of your pictures are left out of the PDF.")
+            case .stamp:
+                Picker("Page numbers", selection: $model.stampNumbers) {
+                    Text("None").tag(PDFTools.NumberPlace?.none)
+                    Text("Bottom left").tag(PDFTools.NumberPlace?.some(.left))
+                    Text("Bottom centre").tag(PDFTools.NumberPlace?.some(.centre))
+                    Text("Bottom right").tag(PDFTools.NumberPlace?.some(.right))
+                }
+                if model.stampNumbers != nil {
+                    Stepper("Start at \(model.stampStart)", value: $model.stampStart, in: 0...9_999)
+                    Toggle("Show the total, like 1 / 12", isOn: $model.stampTotal)
+                }
+                TextField("Watermark, e.g. DRAFT (optional)", text: $model.stampWatermark).textFieldStyle(.roundedBorder)
+                note("Drawn into the page, so it can't be clicked away. Text, links and the table of contents keep working.")
+            case .password:
+                Picker("", selection: $model.passwordRemoves) { Text("Add a password").tag(false); Text("Remove one you know").tag(true) }.pickerStyle(.segmented).labelsHidden()
+                SecureField("Password", text: $model.pdfPassword).textFieldStyle(.roundedBorder)
+                if !model.passwordRemoves {
+                    SecureField("Same password again", text: $model.pdfPasswordAgain).textFieldStyle(.roundedBorder)
+                    if !model.pdfPasswordAgain.isEmpty, model.pdfPassword != model.pdfPasswordAgain { Text("The two passwords are different.").font(.caption).foregroundStyle(Theme.review) }
+                }
+                note(model.passwordRemoves ? "Saves a copy that opens without it. The original keeps its password." : "Saves an encrypted copy. The original stays without a password, so delete it if it shouldn't be read. DiskLens doesn't keep the password and can't recover it.")
             case .compress:
                 Picker("", selection: $model.pdfLevel) {
                     ForEach(PDFTools.Level.allCases) { Text($0.label).tag($0) }
@@ -118,26 +158,71 @@ struct PDFToolsView: View {
                 }
                 note("Each page with a match becomes an image of the page with black boxes painted in, so the text underneath is really gone, not just covered. The rest of the page stays searchable. Author and title are cleared, and the result is searched again to check.")
             }
-            Divider()
+            if model.pdfTool != .pages, model.pdfTool != .sign { Divider() }
             if let p = model.pdfProgress {
                 ProgressView(value: Double(p.done), total: Double(max(p.total, 1)))
                 Text("Working on \(min(p.done + 1, p.total)) of \(p.total)…").font(.caption).foregroundStyle(.secondary)
             }
+            if model.pdfTool != .pages, model.pdfTool != .sign {
             HStack {
                 Spacer()
                 Button { Task { await model.runPDFTool() } } label: { Label(actionTitle, systemImage: model.pdfTool.symbol) }
                     .buttonStyle(GradientButtonStyle(large: true))
                     .disabled(model.pdfFiles.isEmpty || model.pdfProgress != nil || DemoData.isEnabled
                               || (model.pdfTool == .merge && model.pdfFiles.count < 2)
+                              || (model.pdfTool == .password && (model.pdfPassword.isEmpty || !model.passwordRemoves && model.pdfPassword != model.pdfPasswordAgain))
+                              || (model.pdfTool == .stamp && model.stampNumbers == nil && model.stampWatermark.trimmingCharacters(in: .whitespaces).isEmpty)
                               || (model.pdfTool == .redact && model.redactTermList.isEmpty))
                     .help("Saves new files next to the originals. The originals aren't changed.")
+            }
             }
         }
         .premiumCard()
     }
 
+    @ViewBuilder private var signOptions: some View {
+        let s = model.signing
+        @Bindable var b = model.signing
+        Text("Draw your signature").font(.callout)
+        SignaturePad()
+        HStack {
+            Button("Clear") { s.strokes = [] }.buttonStyle(.textLink).disabled(s.strokes.isEmpty)
+            Spacer()
+            Button { place(.signature(s.strokes), width: 0.34, height: 0.34 / 3) } label: { Label("Put on Page", systemImage: "signature") }.buttonStyle(SoftButtonStyle()).disabled(s.strokes.isEmpty || s.doc == nil)
+        }
+        HStack {
+            TextField("Text, such as a date or your name", text: $b.text).textFieldStyle(.roundedBorder)
+            Button("Put on Page") { place(.text(s.text), width: min(0.9, 0.013 * Double(s.text.count) + 0.04), height: 0.024) }.buttonStyle(SoftButtonStyle()).disabled(s.text.isEmpty || s.doc == nil)
+        }
+        note("Drag what you add into place, and type straight into form fields. Your signature is kept only until DiskLens quits. This is a drawn signature, not a certified digital one.")
+        if let r = s.result {
+            HStack {
+                Label(r.message, systemImage: r.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").font(.callout).foregroundStyle(r.ok ? Theme.safe : Theme.review)
+                if let p = r.path { Button("Show") { model.revealInParent(p) }.buttonStyle(.textLink) }
+            }
+        }
+        HStack {
+            Spacer()
+            Button("Save a Copy") { model.saveSigned() }.buttonStyle(GradientButtonStyle(large: true)).disabled(s.doc == nil || s.marks.isEmpty && s.revision == 0)
+        }
+    }
+
+    private func place(_ content: PageMark.Content, width: Double, height: Double) {
+        let s = model.signing
+        guard let page = s.doc?.page(at: s.page) else { return }
+        let b = page.bounds(for: .mediaBox), w = page.rotation % 180 == 0 ? b.width : b.height, h = page.rotation % 180 == 0 ? b.height : b.width
+        var tall = height
+        // A signature keeps the shape it was drawn in.
+        if case .signature = content { tall = height * w / h }
+        s.marks.append(PageMark(page: s.page, box: CGRect(x: 0.33, y: 0.6, width: width, height: tall), content: content))
+    }
+
     private var actionTitle: String {
         switch model.pdfTool {
+        case .pages, .sign: "Save a Copy"
+        case .pictures: "Convert"
+        case .stamp: "Save a Copy"
+        case .password: model.passwordRemoves ? "Remove Password" : "Add Password"
         case .compress: "Compress \(model.pdfFiles.count)"
         case .merge: "Merge \(model.pdfFiles.count)"
         case .split: "Split"

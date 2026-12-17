@@ -1,4 +1,5 @@
 import AppKit
+import DiskLensCore
 
 /// Debug aid: with DISKLENS_SNAPSHOT_DIR set, renders each section of the app's own
 /// window to a PNG after the first scan (no Screen Recording permission needed).
@@ -99,6 +100,30 @@ enum UISnapshots {
                 if let sheet = window.attachedSheet { shot("undo-sheet", sheet) }
                 model.undoJob = nil
                 try? await Task.sleep(for: .seconds(1))
+            }
+            model.section = .share
+            for tab in ShareTab.allCases where tab != .check {
+                model.share.tab = tab
+                try? await Task.sleep(for: .seconds(1.5))
+                shot("share-" + tab.rawValue)
+            }
+            model.share.tab = .check
+            model.section = .pdf
+            let files = model.pdfFiles
+            if let pdf = DemoData.samplePDF() {
+                for tool in [PDFTool.pages, .sign, .stamp, .password] {
+                    model.pdfTool = tool
+                    model.pdfFiles = [pdf]
+                    model.prepareSinglePDF()
+                    if tool == .sign {
+                        model.signing.strokes = [[CGPoint(x: 0.1, y: 0.7), CGPoint(x: 0.25, y: 0.2), CGPoint(x: 0.35, y: 0.8), CGPoint(x: 0.5, y: 0.3), CGPoint(x: 0.6, y: 0.7), CGPoint(x: 0.9, y: 0.5)]]
+                        model.signing.marks = [PageMark(page: 0, box: CGRect(x: 0.1, y: 0.3, width: 0.34, height: 0.08), content: .signature(model.signing.strokes))]
+                    }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    shot("pdf-" + tool.rawValue)
+                }
+                model.pdfTool = .compress
+                model.pdfFiles = files
             }
             model.section = .organise
             for tab in OrganiseTab.allCases where tab != .find {

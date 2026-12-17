@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case overview, cleanup, shrink, duplicates, organise, apps, privacy, pdf, media, record, health, explore, history
+    case overview, cleanup, shrink, duplicates, organise, apps, privacy, share, pdf, media, record, health, explore, history
     var id: Self { self }
 
     var title: String {
@@ -14,6 +14,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .shrink: "Shrink"
         case .duplicates: "Duplicates"
         case .organise: "Find & Organise"
+        case .share: "Share Safely"
         case .apps: "Apps"
         case .pdf: "PDF Tools"
         case .health: "Health"
@@ -32,6 +33,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .shrink: "arrow.down.right.and.arrow.up.left"
         case .duplicates: "doc.on.doc"
         case .organise: "folder.badge.gearshape"
+        case .share: "checkmark.shield"
         case .apps: "square.grid.2x2"
         case .pdf: "doc.richtext"
         case .health: "heart.text.square"
@@ -119,6 +121,9 @@ final class AppModel {
     let recorder = RecorderModel()
     /// Find & Organise (logic in AppModel+Organise.swift).
     let organise = OrganiseModel()
+    /// Share Safely and PDF signing (logic in AppModel+Share.swift).
+    let share = ShareModel()
+    let signing = SignModel()
     private(set) var snapshots: [Snapshot] = []
     private(set) var log: [LogEntry] = []
     var undoJob: UndoJob?
@@ -209,6 +214,17 @@ final class AppModel {
     var pdfResults: [String: FileOutcome] = [:]
     var pdfProgress: (done: Int, total: Int)?
     var pdfSplitRanges = ""
+    var pageEdits: [PageEdit] = []
+    var pickedPages: Set<UUID> = []
+    var stampNumbers: PDFTools.NumberPlace? = .centre
+    var stampStart = 1
+    var stampTotal = false
+    var stampWatermark = ""
+    var pdfPassword = ""
+    var pdfPasswordAgain = ""
+    var passwordRemoves = false
+    var picturesFitPaper = true
+    var picturesAsPNG = false
     var redactTerms = ""
     var redactSuggestions: [String] = []
     var cutoutItems: [MediaItem] = []
@@ -324,6 +340,7 @@ final class AppModel {
             healthReadings = DemoData.healthReadings
             load = DemoData.load
             DemoData.fillOrganise(organise)
+            DemoData.fillShare(share)
             externalVolumes = DemoData.externalVolumes
             archiveVolume = externalVolumes.first
             archiveItems = DemoData.archiveItems.map(\.0)

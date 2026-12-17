@@ -487,6 +487,53 @@ enum DemoData {
         o.screenshots = (0..<10).map { demoItem("Screenshot \($0 + 1).png", 1_200_000 + Int64($0) * 90_000, $0 * 24) }
     }
 
+    /// A made-up chat screenshot, drawn here so no real picture is needed.
+    private static var demoPicture: CGImage? {
+        let image = NSImage(size: NSSize(width: 1200, height: 700), flipped: true) { r in
+            NSColor(white: 0.97, alpha: 1).setFill(); r.fill()
+            for (i, l) in ["Booking confirmed", "Guest: Jane Example", "Card 4242 4242 4242 4242", "Check in on 3 November"].enumerated() {
+                (l as NSString).draw(at: NSPoint(x: 90, y: 90 + i * 130), withAttributes: [.font: NSFont.systemFont(ofSize: i == 0 ? 60 : 46, weight: i == 0 ? .bold : .regular), .foregroundColor: NSColor.black])
+            }
+            return true
+        }
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    /// A small made-up PDF in the temporary folder, for the page tools.
+    static func samplePDF() -> String? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Rental agreement.pdf")
+        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
+        for i in 1...6 {
+            ctx.beginPDFPage(nil)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            ("Rental agreement, part \(i)" as NSString).draw(at: CGPoint(x: 60, y: 740), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 24)])
+            ("Signed by the tenant:" as NSString).draw(at: CGPoint(x: 60, y: 620), withAttributes: [.font: NSFont.systemFont(ofSize: 15)])
+            NSGraphicsContext.restoreGraphicsState()
+            ctx.endPDFPage()
+        }
+        ctx.closePDF()
+        return url.path
+    }
+
+    @MainActor static func fillShare(_ s: ShareModel) {
+        guard !isWelcome else { return }
+        let home = NSHomeDirectory()
+        func spot(_ k: PrivateSpot.Kind, _ x: Double, _ d: String = "") -> PrivateSpot { PrivateSpot(kind: k, box: CGRect(x: x, y: 0, width: 0.1, height: 0.1), detail: d) }
+        let photo = home + "/Pictures/Birthday/IMG_2210.heic"
+        s.reports = [ShareReport(path: photo, spots: [spot(.face, 0), spot(.face, 0.2), spot(.face, 0.4), spot(.text, 0.6, "Card number")],
+                                 metadata: MetadataReport(path: photo, kind: .image, bytes: 4_000_000, coordinate: Coordinate(latitude: 48.8, longitude: 2.3), device: "Phone 15")),
+                     ShareReport(path: home + "/Documents/Lease.pdf", metadata: MetadataReport(path: home + "/Documents/Lease.pdf", kind: .pdf, bytes: 900_000)),
+                     ShareReport(path: home + "/Documents/Old scan.pdf", problem: "Couldn't check: this PDF needs a password.")]
+        s.picture = home + "/Desktop/Booking.png"
+        s.image = demoPicture
+        s.marks = [PictureMark(kind: .cover, from: CGPoint(x: 0.07, y: 0.49), to: CGPoint(x: 0.58, y: 0.6)), PictureMark(kind: .arrow, from: CGPoint(x: 0.8, y: 0.4), to: CGPoint(x: 0.63, y: 0.73)),
+                   PictureMark(kind: .text, from: CGPoint(x: 0.75, y: 0.32), to: .zero, text: "Arrive before 6 pm")]
+        s.found = "Covered 0 faces and 1 piece of private text or codes. Check that nothing was missed."
+        s.captured = "Meeting moved to Thursday, 14:30\nRoom 4, second floor"
+    }
+
     static var checkupFacts: CheckupFacts? {
         guard !isWelcome, let last = snapshots.last else { return nil }
         var f = CheckupFacts()
